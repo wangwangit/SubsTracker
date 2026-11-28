@@ -49,6 +49,7 @@ async function handleThirdPartyNotify(request, env, config, url) {
       : [];
 
     await sendNotificationToAllChannels(title, content, config, '[第三方API]', {
+      env,
       metadata: { tags: bodyTags }
     });
 

@@ -26,6 +26,17 @@ import { webhookChannel } from '../../../src/services/notify/webhook.js';
 import { dispatch, ALL_CHANNELS, testChannel } from '../../../src/services/notify/dispatch.js';
 import { query } from '../../../src/data/notification-logs.repo.js';
 
+// 本地 workerd 不提供 cloudflare:email 内部模块；用 mock 验证 MIME 构造与绑定调用
+vi.mock('cloudflare:email', () => ({
+  EmailMessage: class EmailMessage {
+    constructor(from, to, raw) {
+      this.from = from;
+      this.to = to;
+      this.raw = raw;
+    }
+  }
+}));
+
 /** 构造一个 Response */
 function jsonResponse(body, init = {}) {
   return new Response(JSON.stringify(body), {
@@ -243,6 +254,102 @@ describe('webhookChannel 模板', () => {
     const body = JSON.parse(captured.mock.calls[0][0].body);
     expect(body.title).toBe('T');
     expect(body.content).toBe('C');
+  });
+});
+
+describe('emailChannel 双发送方式', () => {
+  it('未设置 EMAIL_PROVIDER 时保持 Resend 行为', async () => {
+    const captured = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      captured(url, init);
+      return jsonResponse({ id: 'mail-1' });
+    });
+
+    const r = await emailChannel.send(
+      { title: 'T', content: 'C' },
+      { RESEND_API_KEY: 'k', EMAIL_FROM: 'a@b.com', EMAIL_TO: 'c@d.com' }
+    );
+
+    expect(r.success).toBe(true);
+    expect(captured.mock.calls[0][0]).toBe('https://api.resend.com/emails');
+  });
+
+  it('cloudflare 模式校验 CF 专属字段', () => {
+    const missingTo = emailChannel.validateConfig({
+      EMAIL_PROVIDER: 'cloudflare',
+      CF_EMAIL_FROM: 'a@b.com',
+      RESEND_API_KEY: 'k',
+      EMAIL_FROM: 'a@b.com',
+      EMAIL_TO: 'c@d.com'
+    });
+    expect(missingTo.ok).toBe(false);
+    expect(missingTo.error).toContain('CF_EMAIL_TO');
+
+    expect(emailChannel.validateConfig({
+      EMAIL_PROVIDER: 'cloudflare',
+      CF_EMAIL_FROM: 'a@b.com',
+      CF_EMAIL_TO: 'c@d.com'
+    }).ok).toBe(true);
+  });
+
+  it('cloudflare 模式缺少 send_email 绑定时明确报错', async () => {
+    const r = await emailChannel.send(
+      { title: 'T', content: 'C' },
+      { EMAIL_PROVIDER: 'cloudflare', CF_EMAIL_FROM: 'a@b.com', CF_EMAIL_TO: 'c@d.com' }
+    );
+    expect(r.success).toBe(false);
+    expect(r.error).toContain('send_email');
+  });
+
+  it('cloudflare 模式通过 EMAIL 绑定发送原始邮件', async () => {
+    const sent = [];
+    const env = {
+      EMAIL: {
+        send: async (message) => {
+          sent.push(message);
+        }
+      }
+    };
+
+    const r = await emailChannel.send(
+      { title: '到期提醒', content: '**Netflix** 即将到期' },
+      {
+        EMAIL_PROVIDER: 'cloudflare',
+        EMAIL_FROM_NAME: '订阅提醒系统',
+        CF_EMAIL_FROM: 'noreply@example.com',
+        CF_EMAIL_TO: 'me@example.com, other@example.com'
+      },
+      env
+    );
+
+    expect(r.success).toBe(true);
+    // EmailMessage 只接受单个收件人，多收件人逐个发送
+    expect(sent).toHaveLength(2);
+    expect(sent.map((m) => m.to)).toEqual(['me@example.com', 'other@example.com']);
+
+    const message = sent[0];
+    expect(message.from).toBe('noreply@example.com');
+    expect(message.raw).toContain('To: me@example.com');
+    expect(message.raw).toContain('Subject: =?UTF-8?B?');
+    expect(message.raw).toContain('Content-Type: multipart/alternative');
+    expect(message.raw).toContain('MIME-Version: 1.0');
+  });
+
+  it('cloudflare 模式绑定抛错时返回失败', async () => {
+    const env = {
+      EMAIL: {
+        send: async () => {
+          throw new Error('email routing not enabled');
+        }
+      }
+    };
+    const r = await emailChannel.send(
+      { title: 'T', content: 'C' },
+      { EMAIL_PROVIDER: 'cloudflare', CF_EMAIL_FROM: 'a@b.com', CF_EMAIL_TO: 'c@d.com' },
+      env
+    );
+    expect(r.success).toBe(false);
+    expect(r.error).toContain('email routing not enabled');
   });
 });
 

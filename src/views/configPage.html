@@ -493,6 +493,19 @@
             <h4 class="text-md font-medium text-gray-900 mb-3">邮件通知 配置</h4>
             <div class="grid grid-cols-1 gap-4 mb-4">
               <div>
+                <label for="emailProvider" class="block text-sm font-medium text-gray-700">发送方式</label>
+                <select id="emailProvider" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                  <option value="resend">Resend</option>
+                  <option value="cloudflare">Cloudflare Email Routing</option>
+                </select>
+                <p class="mt-1 text-sm text-gray-500">Resend 走 API Key；Cloudflare 走 Workers 的 send_email 绑定（wrangler.toml 中 name = "EMAIL"），无需 API Key</p>
+              </div>
+              <div>
+                <label for="emailFromName" class="block text-sm font-medium text-gray-700">发件人名称</label>
+                <input type="text" id="emailFromName" placeholder="订阅提醒系统" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                <p class="mt-1 text-sm text-gray-500">显示在邮件中的发件人名称（两种发送方式共用）</p>
+              </div>
+              <div id="resendApiKeyField">
                 <label for="resendApiKey" class="block text-sm font-medium text-gray-700">Resend API Key</label>
                 <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
                   <input type="text" id="resendApiKey" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
@@ -503,20 +516,25 @@
                 <p id="RESEND_API_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
                 <p class="mt-1 text-sm text-gray-500">从 <a href="https://resend.com/api-keys" target="_blank" class="text-indigo-600 hover:text-indigo-800">Resend控制台</a> 获取的 API Key</p>
               </div>
-              <div>
+              <div id="emailFromField">
                 <label for="emailFrom" class="block text-sm font-medium text-gray-700">发件人邮箱</label>
                 <input type="email" id="emailFrom" placeholder="noreply@yourdomain.com" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
                 <p class="mt-1 text-sm text-gray-500">必须是已在Resend验证的域名邮箱</p>
               </div>
-              <div>
-                <label for="emailFromName" class="block text-sm font-medium text-gray-700">发件人名称</label>
-                <input type="text" id="emailFromName" placeholder="订阅提醒系统" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-sm text-gray-500">显示在邮件中的发件人名称</p>
-              </div>
-              <div>
+              <div id="emailToField">
                 <label for="emailTo" class="block text-sm font-medium text-gray-700">收件人邮箱</label>
                 <input type="email" id="emailTo" placeholder="user@example.com" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
                 <p class="mt-1 text-sm text-gray-500">接收通知邮件的邮箱地址</p>
+              </div>
+              <div id="cfEmailFromField" class="hidden">
+                <label for="cfEmailFrom" class="block text-sm font-medium text-gray-700">Cloudflare 发件人邮箱</label>
+                <input type="email" id="cfEmailFrom" placeholder="noreply@yourdomain.com" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                <p class="mt-1 text-sm text-gray-500">必须是已启用 Email Routing 的域名邮箱</p>
+              </div>
+              <div id="cfEmailToField" class="hidden">
+                <label for="cfEmailTo" class="block text-sm font-medium text-gray-700">Cloudflare 收件人邮箱</label>
+                <input type="email" id="cfEmailTo" placeholder="user@example.com" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                <p class="mt-1 text-sm text-gray-500">必须是该 Cloudflare 账号下已验证的目的地址（Email Routing → Destination addresses），多个用逗号分隔</p>
               </div>
             </div>
             <div class="flex justify-end">
@@ -827,6 +845,19 @@
       el.textContent = text;
     }
 
+    // 邮件发送方式：Resend 与 Cloudflare Email Routing 的字段互斥显示
+    function syncEmailProviderFields() {
+      const isCloudflare = document.getElementById('emailProvider').value === 'cloudflare';
+      ['resendApiKeyField', 'emailFromField', 'emailToField'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', isCloudflare);
+      });
+      ['cfEmailFromField', 'cfEmailToField'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', !isCloudflare);
+      });
+    }
+
     function updateAllSecretStatus() {
       const cfg = window.SECRET_CONFIGURED || {};
       setSecretStatus('TG_BOT_TOKEN', cfg.TG_BOT_TOKEN ? '已配置（已隐藏）' : '未配置');
@@ -899,9 +930,13 @@
         document.getElementById('wechatbotMsgType').value = config.WECHATBOT_MSG_TYPE || 'text';
         document.getElementById('wechatbotAtMobiles').value = config.WECHATBOT_AT_MOBILES || '';
         document.getElementById('wechatbotAtAll').checked = config.WECHATBOT_AT_ALL === 'true';
+        document.getElementById('emailProvider').value = config.EMAIL_PROVIDER === 'cloudflare' ? 'cloudflare' : 'resend';
         document.getElementById('emailFrom').value = config.EMAIL_FROM || '';
         document.getElementById('emailFromName').value = config.EMAIL_FROM_NAME || '订阅提醒系统';
         document.getElementById('emailTo').value = config.EMAIL_TO || '';
+        document.getElementById('cfEmailFrom').value = config.CF_EMAIL_FROM || '';
+        document.getElementById('cfEmailTo').value = config.CF_EMAIL_TO || '';
+        syncEmailProviderFields();
         document.getElementById('barkServer').value = config.BARK_SERVER || 'https://api.day.app';
         document.getElementById('barkIsArchive').checked = config.BARK_IS_ARCHIVE === 'true';
         document.getElementById('gotifyServerUrl').value = config.GOTIFY_SERVER_URL || '';
@@ -1145,9 +1180,12 @@
         WECHATBOT_MSG_TYPE: document.getElementById('wechatbotMsgType').value,
         WECHATBOT_AT_MOBILES: document.getElementById('wechatbotAtMobiles').value.trim(),
         WECHATBOT_AT_ALL: document.getElementById('wechatbotAtAll').checked.toString(),
+        EMAIL_PROVIDER: document.getElementById('emailProvider').value,
         EMAIL_FROM: document.getElementById('emailFrom').value.trim(),
         EMAIL_FROM_NAME: document.getElementById('emailFromName').value.trim(),
         EMAIL_TO: document.getElementById('emailTo').value.trim(),
+        CF_EMAIL_FROM: document.getElementById('cfEmailFrom').value.trim(),
+        CF_EMAIL_TO: document.getElementById('cfEmailTo').value.trim(),
         BARK_SERVER: document.getElementById('barkServer').value.trim() || 'https://api.day.app',
         BARK_IS_ARCHIVE: document.getElementById('barkIsArchive').checked.toString(),
         GOTIFY_SERVER_URL: document.getElementById('gotifyServerUrl').value.trim(),
@@ -1288,11 +1326,14 @@
         const url = document.getElementById('wechatbotWebhook').value.trim();
         if (url) config.WECHATBOT_WEBHOOK = url;
       } else if (type === 'email') {
+        config.EMAIL_PROVIDER = document.getElementById('emailProvider').value;
         const key = document.getElementById('resendApiKey').value.trim();
         if (key) config.RESEND_API_KEY = key;
         config.EMAIL_FROM = document.getElementById('emailFrom').value.trim();
         config.EMAIL_FROM_NAME = document.getElementById('emailFromName').value.trim();
         config.EMAIL_TO = document.getElementById('emailTo').value.trim();
+        config.CF_EMAIL_FROM = document.getElementById('cfEmailFrom').value.trim();
+        config.CF_EMAIL_TO = document.getElementById('cfEmailTo').value.trim();
       } else if (type === 'bark') {
         config.BARK_SERVER = document.getElementById('barkServer').value.trim() || 'https://api.day.app';
         const key = document.getElementById('barkDeviceKey').value.trim();
@@ -1449,6 +1490,9 @@
       wireClearSecretButton('clearServerchanSendKey', 'serverchanSendKey', 'SERVERCHAN_SENDKEY');
       wireClearSecretButton('clearPushplusToken', 'pushplusToken', 'PUSHPLUS_TOKEN');
       if (document.getElementById('clearWpushApikey')) wireClearSecretButton('clearWpushApikey', 'wpushApikey', 'WPUSH_APIKEY');
+
+      // 切换邮件发送方式时显示对应字段
+      document.getElementById('emailProvider').addEventListener('change', syncEmailProviderFields);
 
       loadConfig();
 

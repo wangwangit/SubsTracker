@@ -98,18 +98,21 @@ async function handleTestNotification(request, env) {
     } else if (type === 'email') {
       const testConfig = {
         ...config,
+        EMAIL_PROVIDER: body.EMAIL_PROVIDER || config.EMAIL_PROVIDER,
         RESEND_API_KEY: (typeof body.RESEND_API_KEY === 'string' && body.RESEND_API_KEY.trim().length > 0)
           ? body.RESEND_API_KEY.trim()
           : config.RESEND_API_KEY,
         EMAIL_FROM: body.EMAIL_FROM || config.EMAIL_FROM,
         EMAIL_FROM_NAME: body.EMAIL_FROM_NAME || config.EMAIL_FROM_NAME,
-        EMAIL_TO: body.EMAIL_TO || config.EMAIL_TO
+        EMAIL_TO: body.EMAIL_TO || config.EMAIL_TO,
+        CF_EMAIL_FROM: body.CF_EMAIL_FROM || config.CF_EMAIL_FROM,
+        CF_EMAIL_TO: body.CF_EMAIL_TO || config.CF_EMAIL_TO
       };
 
       const title = '测试通知';
       const content = '这是一条测试通知，用于验证邮件通知功能是否正常工作。\n\n发送时间: ' + formatBeijingTime();
 
-      success = await sendEmailNotification(title, content, testConfig);
+      success = await sendEmailNotification(title, content, testConfig, env);
       message = success ? '邮件通知发送成功' : '邮件通知发送失败，请检查配置';
     } else if (type === 'bark') {
       const testConfig = {

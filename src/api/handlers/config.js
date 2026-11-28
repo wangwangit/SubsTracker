@@ -101,10 +101,13 @@ async function handleUpdateConfig(request, env) {
       WECHATBOT_AT_MOBILES: newConfig.WECHATBOT_AT_MOBILES || '',
       WECHATBOT_AT_ALL: newConfig.WECHATBOT_AT_ALL || 'false',
 
+      EMAIL_PROVIDER: newConfig.EMAIL_PROVIDER === 'cloudflare' ? 'cloudflare' : 'resend',
       RESEND_API_KEY: mergeSecretField(config, newConfig, 'RESEND_API_KEY', clearSecretFields),
       EMAIL_FROM: newConfig.EMAIL_FROM || '',
       EMAIL_FROM_NAME: newConfig.EMAIL_FROM_NAME || '',
       EMAIL_TO: newConfig.EMAIL_TO || '',
+      CF_EMAIL_FROM: (newConfig.CF_EMAIL_FROM || '').trim(),
+      CF_EMAIL_TO: (newConfig.CF_EMAIL_TO || '').trim(),
 
       BARK_DEVICE_KEY: mergeSecretField(config, newConfig, 'BARK_DEVICE_KEY', clearSecretFields),
       BARK_SERVER: newConfig.BARK_SERVER || 'https://api.day.app',

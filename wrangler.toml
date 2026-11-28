@@ -22,6 +22,11 @@ id = "bb5557f33f894b17b22f6dd880344e48"
 directory = "./public"
 binding = "ASSETS"
 
+# Cloudflare Email Routing 发送绑定（邮件通知选择 Cloudflare 方式时使用）
+# 前提：域名已接入 Cloudflare 并启用 Email Routing，收件地址需为已验证的目的地址
+[[send_email]]
+name = "EMAIL"
+
 # 定时任务配置 - 每小时检查一次（UTC）
 [triggers]
 crons = ["0 * * * *"]

@@ -75,7 +75,7 @@ export async function dispatch(payload, config, options = {}) {
 
   const settled = await Promise.allSettled(
     channels.map((ch) =>
-      ch.send({ ...payload, metadata: options.metadata }, config).catch((err) => ({
+      ch.send({ ...payload, metadata: options.metadata }, config, options.env).catch((err) => ({
         success: false,
         channel: ch.name,
         error: err && err.message ? err.message : String(err)
@@ -142,9 +142,10 @@ export async function dispatch(payload, config, options = {}) {
  *
  * @param {string} channelName
  * @param {any} config
+ * @param {any} [env]
  * @returns {Promise<import('./channel.js').ChannelResult>}
  */
-export async function testChannel(channelName, config) {
+export async function testChannel(channelName, config, env) {
   const ch = ALL_CHANNELS[channelName];
   if (!ch) {
     return {
@@ -154,7 +155,7 @@ export async function testChannel(channelName, config) {
     };
   }
   try {
-    return await ch.test(config);
+    return await ch.test(config, env);
   } catch (err) {
     return {
       success: false,

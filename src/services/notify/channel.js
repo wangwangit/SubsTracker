@@ -6,9 +6,9 @@
  *
  *   export const xxxChannel = {
  *     name: 'xxx',                        // 渠道名（必须与 ENABLED_NOTIFIERS / 配置 key 保持一致）
- *     validateConfig(config) { ... },     // 返回 { ok: true } 或 { ok: false, error: '...' }
- *     async send(payload, config) { ... },// 实际发送
- *     async test(config) { ... }          // 用配置发送一条测试通知
+ *     validateConfig(config) { ... },         // 返回 { ok: true } 或 { ok: false, error: '...' }
+ *     async send(payload, config, env?) { ... },// 实际发送（env 用于读取 Workers 绑定，如 EMAIL）
+ *     async test(config, env?) { ... }        // 用配置发送一条测试通知
  *   };
  *
  * 这样 dispatch / 通知日志 / 配置页测试按钮可以用同一份代码处理 9 种渠道。
@@ -40,8 +40,8 @@
  * @typedef {Object} Channel
  * @property {string} name
  * @property {(config: any) => ValidateResult} validateConfig
- * @property {(payload: ChannelPayload, config: any) => Promise<ChannelResult>} send
- * @property {(config: any) => Promise<ChannelResult>} test
+ * @property {(payload: ChannelPayload, config: any, env?: any) => Promise<ChannelResult>} send
+ * @property {(config: any, env?: any) => Promise<ChannelResult>} test
  */
 
 /**

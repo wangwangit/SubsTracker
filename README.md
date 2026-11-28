@@ -63,6 +63,8 @@ npm run deploy:safe
 
 `https://subscription-manager.<你的子域>.workers.dev`
 
+> 邮件通知若选择 **Cloudflare Email Routing** 方式，需先把域名接入 Cloudflare 并启用 Email Routing、验证收件地址；仓库已在 `wrangler.toml` 内置 `[[send_email]] name = "EMAIL"` 绑定。
+
 ### 方式二：GitHub Actions
 
 1. Fork 本仓库  
@@ -130,7 +132,7 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 | 企业微信 | 群机器人 Webhook |
 | ntfy | Server（默认 ntfy.sh）+ Topic；可选 Token |
 | WPUSH | API Key；可选 Channel / Topic 编码 |
-| 邮件 | Resend API Key + 收发邮箱 |
+| 邮件 | Resend API Key + 收发邮箱；或 Cloudflare Email Routing（`EMAIL` 绑定 + CF 收发地址） |
 | Webhook | 任意 HTTP 地址 + 可选模板 |
 
 ### 5. 加一条测试订阅
@@ -230,7 +232,7 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 
 ### 通知渠道（10）
 
-Telegram · NotifyX · Webhook · 企业微信 · Resend 邮件 · Bark · Gotify · Server酱 · PushPlus · ntfy · **WPUSH**
+Telegram · NotifyX · Webhook · 企业微信 · 邮件（Resend / Cloudflare Email Routing） · Bark · Gotify · Server酱 · PushPlus · ntfy · **WPUSH**
 
 ### 可观测
 

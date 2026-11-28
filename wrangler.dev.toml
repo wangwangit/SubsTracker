@@ -20,6 +20,10 @@ preview_id = "local-dev-kv-preview"
 directory = "./public"
 binding = "ASSETS"
 
+# Cloudflare Email Routing 发送绑定（本地仅用于配置校验，实际发送需部署后验证）
+[[send_email]]
+name = "EMAIL"
+
 [triggers]
 crons = ["0 * * * *"]
 
