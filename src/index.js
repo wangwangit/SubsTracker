@@ -10,6 +10,7 @@
 import app from './app.js';
 import { ensureMigrations } from './data/migrate.js';
 import { checkExpiringSubscriptions } from './services/scheduler.js';
+import { maybeRunScheduledBackup } from './services/backup/cloud.js';
 
 export default {
   fetch: app.fetch,
@@ -36,5 +37,15 @@ export default {
       new Date().toISOString()
     );
     await checkExpiringSubscriptions(env);
+
+    // 云端备份（WebDAV / S3）：到点才真正上传，其余小时直接返回
+    try {
+      const backupResult = /** @type {any} */ (await maybeRunScheduledBackup(env));
+      if (backupResult && backupResult.ran) {
+        console.log('[backup] 定时备份成功:', backupResult.provider, backupResult.file);
+      }
+    } catch (err) {
+      console.error('[backup] 定时备份异常:', err);
+    }
   }
 };

@@ -41,7 +41,34 @@ const DEFAULT_CONFIG = {
   NTFY_TOKEN: '',
   WPUSH_APIKEY: '',
   WPUSH_CHANNEL: '',
-  WPUSH_TOPIC_CODE: ''
+  WPUSH_TOPIC_CODE: '',
+
+  // 云端备份（WebDAV / S3）
+  BACKUP_ENABLED: false,
+  BACKUP_PROVIDER: 'webdav',
+  BACKUP_SCHEDULE: 'off',
+  BACKUP_HOUR: 3,
+  BACKUP_WEEKLY_DAY: 1,
+  BACKUP_RETENTION: 7,
+  CLOUD_BACKUP_SCOPE: 'settings',
+  CLOUD_BACKUP_INCLUDE_SECRETS: false,
+  CLOUD_BACKUP_ENCRYPT_PASSWORD: '',
+  WEBDAV_URL: '',
+  WEBDAV_USERNAME: '',
+  WEBDAV_PASSWORD: '',
+  WEBDAV_PATH: 'SubsTracker',
+  S3_ENDPOINT: '',
+  S3_REGION: 'auto',
+  S3_BUCKET: '',
+  S3_ACCESS_KEY_ID: '',
+  S3_SECRET_ACCESS_KEY: '',
+  S3_PREFIX: 'SubsTracker',
+  S3_FORCE_PATH_STYLE: true,
+
+  // 本地备份（手动下载）
+  LOCAL_BACKUP_SCOPE: 'data',
+  LOCAL_BACKUP_INCLUDE_SECRETS: false,
+  LOCAL_BACKUP_ENCRYPT_PASSWORD: ''
 };
 
 async function getConfig(env) {
@@ -51,14 +78,36 @@ async function getConfig(env) {
   }
   const data = await env.SUBSCRIPTIONS_KV.get('config');
   console.log('[配置] 从KV读取配置:', data ? '成功' : '空配置');
-  const config = data ? JSON.parse(data) : {};
+  let config = data ? JSON.parse(data) : {};
+
+  // 兼容旧版全局备份加密 / 包含密钥配置，迁移到云端独立配置后删除旧键
+  let migrated = false;
+  if ('BACKUP_INCLUDE_SECRETS' in config) {
+    if (!('CLOUD_BACKUP_INCLUDE_SECRETS' in config)) {
+      config.CLOUD_BACKUP_INCLUDE_SECRETS = config.BACKUP_INCLUDE_SECRETS === true;
+    }
+    delete config.BACKUP_INCLUDE_SECRETS;
+    migrated = true;
+  }
+  if ('BACKUP_ENCRYPT' in config || 'BACKUP_ENCRYPT_PASSWORD' in config) {
+    if (!('CLOUD_BACKUP_ENCRYPT_PASSWORD' in config) && typeof config.BACKUP_ENCRYPT_PASSWORD === 'string') {
+      config.CLOUD_BACKUP_ENCRYPT_PASSWORD = config.BACKUP_ENCRYPT_PASSWORD;
+    }
+    delete config.BACKUP_ENCRYPT;
+    delete config.BACKUP_ENCRYPT_PASSWORD;
+    migrated = true;
+  }
 
   let jwtSecret = config.JWT_SECRET;
+  let jwtChanged = false;
   if (!jwtSecret) {
     console.log('[配置] 生成新的JWT密钥');
     jwtSecret = crypto.randomUUID();
-    const updatedConfig = { ...config, JWT_SECRET: jwtSecret };
-    await env.SUBSCRIPTIONS_KV.put('config', JSON.stringify(updatedConfig));
+    jwtChanged = true;
+  }
+
+  if (migrated || jwtChanged) {
+    await env.SUBSCRIPTIONS_KV.put('config', JSON.stringify({ ...config, JWT_SECRET: jwtSecret }));
   }
 
   return {

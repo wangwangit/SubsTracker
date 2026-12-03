@@ -1,25 +1,60 @@
 import { getConfig, setConfig } from '../../data/config.js';
+import { SECRET_FIELDS } from '../../data/secret-fields.js';
 import { generateRandomSecret, sanitizeNotificationHours } from '../utils.js';
-
-// 这些字段可能包含 token/密钥，绝不下发到浏览器
-const SECRET_FIELDS = [
-  'TG_BOT_TOKEN',
-  'NOTIFYX_API_KEY',
-  'WEBHOOK_URL',
-  'WEBHOOK_HEADERS',
-  'WECHATBOT_WEBHOOK',
-  'RESEND_API_KEY',
-  'BARK_DEVICE_KEY',
-  'THIRD_PARTY_API_TOKEN',
-  'GOTIFY_APP_TOKEN',
-  'SERVERCHAN_SENDKEY',
-  'PUSHPLUS_TOKEN',
-  'NTFY_TOKEN',
-  'WPUSH_APIKEY'
-];
 
 function isConfiguredSecret(value) {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+/**
+ * 读取字符串字段（缺省时回退旧值）
+ * @param {any} incoming
+ * @param {string} key
+ * @param {string} [fallback]
+ */
+function pickString(incoming, key, fallback = '') {
+  if (!incoming || !(key in incoming) || incoming[key] == null) return fallback;
+  return String(incoming[key]).trim();
+}
+
+/**
+ * 读取布尔字段（缺省时回退旧值）
+ * @param {any} incoming
+ * @param {string} key
+ * @param {boolean} [fallback]
+ */
+function pickBoolean(incoming, key, fallback = false) {
+  if (!incoming || !(key in incoming) || incoming[key] == null) return fallback === true;
+  const value = incoming[key];
+  return value === true || value === 'true' || value === '1';
+}
+
+/**
+ * 读取整数并收敛到区间
+ * @param {any} incoming
+ * @param {string} key
+ * @param {number} fallback
+ * @param {number} min
+ * @param {number} max
+ */
+function pickInt(incoming, key, fallback, min, max) {
+  const value = Number(incoming && key in incoming ? incoming[key] : fallback);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(value)));
+}
+
+/**
+ * 云端备份目录/前缀：去掉首尾斜杠，拒绝 ..
+ * @param {any} value
+ * @param {string} fallback
+ */
+function sanitizeBackupPath(value, fallback) {
+  const raw = String(value == null ? fallback : value)
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '');
+  if (!raw || raw.split('/').some((part) => part === '..')) return fallback;
+  return raw;
 }
 
 function buildSafeConfig(config) {
@@ -131,6 +166,73 @@ async function handleUpdateConfig(request, env) {
       TIMEZONE: newConfig.TIMEZONE || config.TIMEZONE || 'UTC',
 
       THIRD_PARTY_API_TOKEN: mergeSecretField(config, newConfig, 'THIRD_PARTY_API_TOKEN', clearSecretFields),
+
+      // ── 云端备份（WebDAV / S3）──
+      BACKUP_ENABLED: pickBoolean(newConfig, 'BACKUP_ENABLED', config.BACKUP_ENABLED),
+      BACKUP_PROVIDER:
+        newConfig.BACKUP_PROVIDER === 's3' || newConfig.BACKUP_PROVIDER === 'webdav'
+          ? newConfig.BACKUP_PROVIDER
+          : config.BACKUP_PROVIDER || 'webdav',
+      BACKUP_SCHEDULE:
+        newConfig.BACKUP_SCHEDULE === 'off' ||
+        newConfig.BACKUP_SCHEDULE === 'daily' ||
+        newConfig.BACKUP_SCHEDULE === 'weekly'
+          ? newConfig.BACKUP_SCHEDULE
+          : config.BACKUP_SCHEDULE || 'off',
+      BACKUP_HOUR: pickInt(newConfig, 'BACKUP_HOUR', config.BACKUP_HOUR ?? 3, 0, 23),
+      BACKUP_WEEKLY_DAY: pickInt(newConfig, 'BACKUP_WEEKLY_DAY', config.BACKUP_WEEKLY_DAY ?? 1, 1, 7),
+      BACKUP_RETENTION: pickInt(newConfig, 'BACKUP_RETENTION', config.BACKUP_RETENTION ?? 7, 1, 60),
+      CLOUD_BACKUP_SCOPE:
+        newConfig.CLOUD_BACKUP_SCOPE === 'data' || newConfig.CLOUD_BACKUP_SCOPE === 'settings'
+          ? newConfig.CLOUD_BACKUP_SCOPE
+          : config.CLOUD_BACKUP_SCOPE || 'settings',
+      CLOUD_BACKUP_INCLUDE_SECRETS: pickBoolean(
+        newConfig,
+        'CLOUD_BACKUP_INCLUDE_SECRETS',
+        config.CLOUD_BACKUP_INCLUDE_SECRETS
+      ),
+      CLOUD_BACKUP_ENCRYPT_PASSWORD: mergeSecretField(
+        config,
+        newConfig,
+        'CLOUD_BACKUP_ENCRYPT_PASSWORD',
+        clearSecretFields
+      ),
+      LOCAL_BACKUP_SCOPE:
+        newConfig.LOCAL_BACKUP_SCOPE === 'data' || newConfig.LOCAL_BACKUP_SCOPE === 'settings'
+          ? newConfig.LOCAL_BACKUP_SCOPE
+          : config.LOCAL_BACKUP_SCOPE || 'data',
+      LOCAL_BACKUP_INCLUDE_SECRETS: pickBoolean(
+        newConfig,
+        'LOCAL_BACKUP_INCLUDE_SECRETS',
+        config.LOCAL_BACKUP_INCLUDE_SECRETS
+      ),
+      LOCAL_BACKUP_ENCRYPT_PASSWORD: mergeSecretField(
+        config,
+        newConfig,
+        'LOCAL_BACKUP_ENCRYPT_PASSWORD',
+        clearSecretFields
+      ),
+      WEBDAV_URL: pickString(newConfig, 'WEBDAV_URL', config.WEBDAV_URL || ''),
+      WEBDAV_USERNAME: pickString(newConfig, 'WEBDAV_USERNAME', config.WEBDAV_USERNAME || ''),
+      WEBDAV_PASSWORD: mergeSecretField(config, newConfig, 'WEBDAV_PASSWORD', clearSecretFields),
+      WEBDAV_PATH: sanitizeBackupPath(
+        newConfig.WEBDAV_PATH != null ? newConfig.WEBDAV_PATH : config.WEBDAV_PATH,
+        'SubsTracker'
+      ),
+      S3_ENDPOINT: pickString(newConfig, 'S3_ENDPOINT', config.S3_ENDPOINT || ''),
+      S3_REGION: pickString(newConfig, 'S3_REGION', config.S3_REGION || 'auto') || 'auto',
+      S3_BUCKET: pickString(newConfig, 'S3_BUCKET', config.S3_BUCKET || ''),
+      S3_ACCESS_KEY_ID: pickString(newConfig, 'S3_ACCESS_KEY_ID', config.S3_ACCESS_KEY_ID || ''),
+      S3_SECRET_ACCESS_KEY: mergeSecretField(config, newConfig, 'S3_SECRET_ACCESS_KEY', clearSecretFields),
+      S3_PREFIX: sanitizeBackupPath(
+        newConfig.S3_PREFIX != null ? newConfig.S3_PREFIX : config.S3_PREFIX,
+        'SubsTracker'
+      ),
+      S3_FORCE_PATH_STYLE: pickBoolean(
+        newConfig,
+        'S3_FORCE_PATH_STYLE',
+        config.S3_FORCE_PATH_STYLE !== false
+      ),
 
       DEBUG_LOGS: newConfig.DEBUG_LOGS === true,
       PAYMENT_HISTORY_LIMIT: Number.isFinite(Number(newConfig.PAYMENT_HISTORY_LIMIT))

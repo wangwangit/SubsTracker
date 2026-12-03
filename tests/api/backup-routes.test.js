@@ -17,7 +17,7 @@ async function clearKv() {
   await Promise.all(list.keys.map((k) => env.SUBSCRIPTIONS_KV.delete(k.name)));
 }
 
-async function loginCookie() {
+async function loginCookie(extra = {}) {
   await env.SUBSCRIPTIONS_KV.put(
     'config',
     JSON.stringify({
@@ -26,7 +26,8 @@ async function loginCookie() {
       JWT_SECRET: 'test-jwt-secret',
       TG_BOT_TOKEN: 'secret-token-value',
       TG_CHAT_ID: '12345',
-      TIMEZONE: 'Asia/Shanghai'
+      TIMEZONE: 'Asia/Shanghai',
+      ...extra
     })
   );
   const res = await app.request(
@@ -79,14 +80,28 @@ describe('GET /api/backup', () => {
     expect(backup.categories).toContain('视频');
   });
 
-  it('includeSecrets=1 时导出 Token', async () => {
+  it('includeSecrets=1 且未设本地密码 → 400', async () => {
     const cookie = await loginCookie();
     const res = await app.request('/api/backup?includeSecrets=1', { headers: { Cookie: cookie } }, env);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.message).toMatch(/本地备份加密密码/);
+  });
+
+  it('includeSecrets=1 且设了本地密码 → 导出加密信封', async () => {
+    const cookie = await loginCookie({ LOCAL_BACKUP_ENCRYPT_PASSWORD: 'local-pass-123' });
+    const res = await app.request('/api/backup?includeSecrets=1', { headers: { Cookie: cookie } }, env);
     expect(res.status).toBe(200);
-    const backup = await res.json();
+    const envelope = await res.json();
+    expect(envelope.format).toBe('substracker-backup-encrypted');
+
+    const { decryptBackupText } = await import('../../src/services/backup/crypto.js');
+    const plain = await decryptBackupText(envelope, 'local-pass-123');
+    const backup = JSON.parse(plain);
     expect(backup.includeSecrets).toBe(true);
     expect(backup.config.TG_BOT_TOKEN).toBe('secret-token-value');
     expect(backup.config.JWT_SECRET).toBeUndefined();
+    expect(backup.config.WEBDAV_PASSWORD).toBeUndefined();
   });
 });
 
@@ -142,6 +157,34 @@ describe('POST /api/restore', () => {
     // 未请求 includeSecrets 时不应清空已有 token
     expect(cfg.TG_BOT_TOKEN).toBe('secret-token-value');
     expect(cfg.JWT_SECRET).toBe('test-jwt-secret');
+  });
+
+  it('数据范围不写配置，即使备份里带了 config', async () => {
+    const cookie = await loginCookie();
+    const backup = {
+      format: 'substracker-backup',
+      version: 1,
+      scope: 'data',
+      includeSecrets: true,
+      config: { TIMEZONE: 'Asia/Tokyo', TG_BOT_TOKEN: 'leaked-token' },
+      subscriptions: [
+        { id: 'd1', name: 'DataOnly', expiryDate: '2026-11-01T00:00:00.000Z', isActive: true }
+      ],
+      reminderRules: {}
+    };
+    const res = await app.request(
+      '/api/restore',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ backup, mode: 'merge' })
+      },
+      env
+    );
+    expect(res.status).toBe(200);
+    const cfg = await getConfig(env);
+    expect(cfg.TIMEZONE).toBe('Asia/Shanghai');
+    expect(cfg.TG_BOT_TOKEN).toBe('secret-token-value');
   });
 
   it('覆盖模式删除旧订阅', async () => {

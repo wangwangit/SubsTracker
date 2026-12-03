@@ -22,9 +22,9 @@ import * as notifyLogsRepo from '../../data/notification-logs.repo.js';
 import * as schedLogsRepo from '../../data/scheduler-logs.repo.js';
 import { getCategories, addCategory } from '../../data/categories.js';
 import { getNextFireTime } from '../../services/notify/reminder-engine.js';
+import { VERSION } from '../../core/version.js';
 
-export const VERSION = '3.0.0';
-
+export { VERSION };
 /** 标准 JSON 响应 */
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {

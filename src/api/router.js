@@ -50,6 +50,11 @@ async function handleApiRequest(request, env) {
   }
 
   // 备份 / 恢复
+  if (path.startsWith('/backup/cloud/')) {
+    const { handleCloudBackupRoutes } = await import('./handlers/backup-cloud.js');
+    const cloudResponse = await handleCloudBackupRoutes(request, env, path);
+    if (cloudResponse) return cloudResponse;
+  }
   if (path === '/backup' && method === 'GET') {
     const { handleExportBackup } = await import('./handlers/backup.js');
     return handleExportBackup(request, env);

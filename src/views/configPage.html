@@ -718,59 +718,338 @@
           </div>
         </div>
 
+        <!-- 数据备份与恢复：云端 / 本地是两个目的地，恢复统一在下方 -->
+        <div class="border-b border-gray-200 pb-6" id="backupSection">
+          <div class="flex items-start justify-between gap-4 flex-wrap mb-1">
+            <h3 class="text-lg font-medium text-gray-900">
+              <i class="fas fa-database text-indigo-500 mr-2"></i>数据备份与恢复
+            </h3>
+            <div class="flex items-center gap-3">
+              <span id="cloudBackupLastRun" class="text-xs text-gray-500">尚未执行</span>
+              <button type="button" id="backupSaveBtn" class="btn-primary text-white px-4 py-1.5 rounded-md text-sm font-medium">
+                保存配置
+              </button>
+            </div>
+          </div>
+          <p class="text-sm text-gray-500 mb-6">
+            两个目的地各管各的：云端负责定时上传与保留份数，本地负责临时导出。备份范围、加密、是否含密钥都跟着目的地走，恢复时按文件里记录的范围写回。改动需点「保存配置」落库；立即备份可直接用当前填入值试跑。
+          </p>
+
+          <!-- 01 云端备份 -->
+          <div class="mb-8">
+            <div class="flex items-center gap-3 mb-1">
+              <span class="text-xs font-semibold text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-full px-2 py-0.5">01</span>
+              <h4 class="text-base font-semibold text-gray-800">云端备份</h4>
+            </div>
+            <p class="text-sm text-gray-500 mb-3">WebDAV / S3 自动上传。范围、目标、自动备份、保留份数都在这张卡里，不再和本地导出共用。</p>
+
+            <div class="bg-white border border-gray-200 rounded-lg">
+              <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-gray-100 flex-wrap">
+                <div class="flex items-center gap-2 text-sm font-medium text-gray-800">
+                  <i class="fas fa-cloud-upload-alt text-indigo-500"></i>云端备份
+                </div>
+                <span id="cloudAutoSummary" class="text-xs text-gray-500">自动备份未启用</span>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-3 gap-0">
+                <div class="lg:col-span-2 p-5 space-y-6 lg:border-r lg:border-gray-100">
+                  <!-- 备份内容 -->
+                  <div>
+                    <div class="text-xs font-medium text-gray-500 mb-2">备份内容</div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <input type="hidden" id="cloudBackupScope" value="settings">
+                      <div class="inline-flex rounded-md border border-gray-300 overflow-hidden">
+                        <button type="button" data-scope-for="cloudBackupScope" data-scope-value="data" class="px-3 py-1.5 text-sm text-gray-600 bg-white whitespace-nowrap">数据</button>
+                        <button type="button" data-scope-for="cloudBackupScope" data-scope-value="settings" class="px-3 py-1.5 text-sm text-gray-600 bg-white whitespace-nowrap">数据 + 设置</button>
+                      </div>
+                      <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="cloudIncludeSecrets" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                        <span class="ml-2 text-sm text-gray-700">包含密钥</span>
+                      </label>
+                    </div>
+                    <p class="mt-2 text-xs text-gray-500">数据 = 订阅 / 规则 / 分类；设置 = 系统配置页（不含 WebDAV/S3 与备份计划）；勾「含密钥」需先设加密密码。</p>
+                  </div>
+
+                  <!-- 存储目标 -->
+                  <div>
+                    <div class="text-xs font-medium text-gray-500 mb-2">存储目标</div>
+                    <input type="hidden" id="backupProvider" value="webdav">
+                    <div class="inline-flex rounded-md border border-gray-300 overflow-hidden">
+                      <button type="button" data-provider-value="webdav" class="px-3 py-1.5 text-sm text-gray-600 bg-white whitespace-nowrap">WebDAV</button>
+                      <button type="button" data-provider-value="s3" class="px-3 py-1.5 text-sm text-gray-600 bg-white whitespace-nowrap">S3 对象存储</button>
+                    </div>
+
+                    <div id="webdavConfig" class="mt-3 bg-gray-50 border border-gray-200 rounded-lg p-4">
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label for="webdavUrl" class="block text-sm font-medium text-gray-700">服务器地址</label>
+                          <input type="text" id="webdavUrl" placeholder="https://dav.example.com/dav" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                        <div>
+                          <label for="webdavPath" class="block text-sm font-medium text-gray-700">远程目录</label>
+                          <input type="text" id="webdavPath" placeholder="SubsTracker" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                          <p class="mt-1 text-xs text-gray-500">不存在会自动创建（MKCOL）</p>
+                        </div>
+                        <div>
+                          <label for="webdavUsername" class="block text-sm font-medium text-gray-700">用户名</label>
+                          <input type="text" id="webdavUsername" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                        <div>
+                          <label for="webdavPassword" class="block text-sm font-medium text-gray-700">
+                            密码
+                            <span id="WEBDAV_PASSWORDStatus" class="ml-2 text-xs font-normal text-gray-500">未配置</span>
+                          </label>
+                          <div class="flex gap-2 mt-1">
+                            <input type="password" id="webdavPassword" placeholder="留空 = 不修改" class="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                            <button type="button" id="clearWebdavPassword" class="px-3 py-2 text-xs rounded-md border border-red-300 text-red-600 hover:bg-red-50 whitespace-nowrap shrink-0">清空</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div id="s3Config" class="mt-3 bg-gray-50 border border-gray-200 rounded-lg p-4 hidden">
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label for="s3Endpoint" class="block text-sm font-medium text-gray-700">服务地址（Endpoint）</label>
+                          <input type="text" id="s3Endpoint" placeholder="https://<账户ID>.r2.cloudflarestorage.com" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                          <p class="mt-1 text-xs text-gray-500">只填域名，不要带桶名或路径</p>
+                        </div>
+                        <div>
+                          <label for="s3Bucket" class="block text-sm font-medium text-gray-700">桶名称（Bucket）</label>
+                          <input type="text" id="s3Bucket" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                          <p class="mt-1 text-xs text-gray-500">只填桶名，不能带 /；子目录写到对象前缀</p>
+                        </div>
+                        <div>
+                          <label for="s3Region" class="block text-sm font-medium text-gray-700">区域（Region）</label>
+                          <input type="text" id="s3Region" placeholder="R2 填 auto；AWS 填真实 region" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                        <div>
+                          <label for="s3Prefix" class="block text-sm font-medium text-gray-700">对象前缀</label>
+                          <input type="text" id="s3Prefix" placeholder="SubsTracker" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                          <p class="mt-1 text-xs text-gray-500">相当于存放备份的目录，可留空</p>
+                        </div>
+                        <div>
+                          <label for="s3AccessKeyId" class="block text-sm font-medium text-gray-700">Access Key ID</label>
+                          <input type="text" id="s3AccessKeyId" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                        <div>
+                          <label for="s3SecretAccessKey" class="block text-sm font-medium text-gray-700">
+                            Secret Access Key
+                            <span id="S3_SECRET_ACCESS_KEYStatus" class="ml-2 text-xs font-normal text-gray-500">未配置</span>
+                          </label>
+                          <div class="flex gap-2 mt-1">
+                            <input type="password" id="s3SecretAccessKey" placeholder="留空 = 不修改" class="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                            <button type="button" id="clearS3SecretAccessKey" class="px-3 py-2 text-xs rounded-md border border-red-300 text-red-600 hover:bg-red-50 whitespace-nowrap shrink-0">清空</button>
+                          </div>
+                        </div>
+                      </div>
+                      <label class="inline-flex items-center mt-4 cursor-pointer">
+                        <input type="checkbox" id="s3PathStyle" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" checked>
+                        <span class="ml-2 text-sm text-gray-700">路径寻址（Path-style）：R2 / MinIO 通常勾选；AWS S3 可取消</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- 备份加密 -->
+                  <div>
+                    <div class="text-xs font-medium text-gray-500 mb-2">备份加密</div>
+                    <div class="max-w-md">
+                      <label for="cloudBackupEncryptPassword" class="block text-sm font-medium text-gray-700">
+                        加密密码
+                        <span id="CLOUD_BACKUP_ENCRYPT_PASSWORDStatus" class="ml-2 text-xs font-normal text-gray-500">未配置</span>
+                      </label>
+                      <div class="flex gap-2 mt-1">
+                        <input type="password" id="cloudBackupEncryptPassword" placeholder="留空 = 不加密 / 不修改" class="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        <button type="button" id="clearCloudBackupEncryptPassword" class="px-3 py-2 text-xs rounded-md border border-red-300 text-red-600 hover:bg-red-50 whitespace-nowrap shrink-0">清空</button>
+                      </div>
+                      <p class="mt-1 text-xs text-gray-500">AES-256-GCM · PBKDF2-SHA256 派生密钥；密码只存服务器，不写进备份文件。</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 右栏：自动备份 + 操作 -->
+                <div class="p-5 space-y-4">
+                  <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm font-medium text-gray-700">自动备份</span>
+                      <input type="checkbox" id="backupEnabled" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                    </div>
+                    <div>
+                      <label for="backupSchedule" class="block text-xs font-medium text-gray-500">频率</label>
+                      <select id="backupSchedule" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white">
+                        <option value="off">关闭（仅手动）</option>
+                        <option value="daily">每天</option>
+                        <option value="weekly">每周</option>
+                      </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label for="backupHour" class="block text-xs font-medium text-gray-500">执行小时</label>
+                        <input type="number" min="0" max="23" id="backupHour" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                      </div>
+                      <div>
+                        <label for="backupWeeklyDay" class="block text-xs font-medium text-gray-500">每周几</label>
+                        <select id="backupWeeklyDay" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white">
+                          <option value="1">周一</option>
+                          <option value="2">周二</option>
+                          <option value="3">周三</option>
+                          <option value="4">周四</option>
+                          <option value="5">周五</option>
+                          <option value="6">周六</option>
+                          <option value="7">周日</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label for="backupRetention" class="block text-xs font-medium text-gray-500">保留份数</label>
+                      <div class="flex items-center gap-2 mt-1">
+                        <input type="number" min="1" max="60" id="backupRetention" class="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        <span class="text-sm text-gray-500">份</span>
+                      </div>
+                      <p class="mt-1 text-xs text-gray-500">超出自动删除最旧的</p>
+                    </div>
+                  </div>
+
+                  <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-2">
+                    <div class="text-sm font-medium text-gray-700">操作</div>
+                    <button type="button" id="cloudRunBtn" class="w-full btn-primary text-white px-4 py-2 rounded-md text-sm font-medium">
+                      <i class="fas fa-cloud-upload-alt mr-2"></i>立即备份到云端
+                    </button>
+                    <button type="button" id="cloudTestBtn" class="w-full px-4 py-2 rounded-md text-sm font-medium border border-gray-300 text-gray-700 hover:bg-gray-50">
+                      <i class="fas fa-plug mr-2"></i>测试连接
+                    </button>
+                    <p class="text-xs text-gray-500">立即备份使用当前填入的连接与备份配置（未保存也可试跑）。</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 02 本地备份 -->
+          <div class="mb-8">
+            <div class="flex items-center gap-3 mb-1">
+              <span class="text-xs font-semibold text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-full px-2 py-0.5">02</span>
+              <h4 class="text-base font-semibold text-gray-800">本地备份</h4>
+              <span class="text-xs text-gray-500 bg-gray-100 rounded-full px-2 py-0.5">手动 · 无定时</span>
+            </div>
+            <p class="text-sm text-gray-500 mb-3">只做手动导出：没有自动备份、没有保留份数，也不占用云端存储。范围独立配置，可以只导数据或带设置。</p>
+
+            <div class="bg-white border border-gray-200 rounded-lg">
+              <div class="p-5 space-y-5">
+                <div>
+                  <div class="text-xs font-medium text-gray-500 mb-2">备份内容</div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <input type="hidden" id="localBackupScope" value="data">
+                    <div class="inline-flex rounded-md border border-gray-300 overflow-hidden">
+                      <button type="button" data-scope-for="localBackupScope" data-scope-value="data" class="px-3 py-1.5 text-sm text-gray-600 bg-white whitespace-nowrap">数据</button>
+                      <button type="button" data-scope-for="localBackupScope" data-scope-value="settings" class="px-3 py-1.5 text-sm text-gray-600 bg-white whitespace-nowrap">数据 + 设置</button>
+                    </div>
+                    <label class="inline-flex items-center cursor-pointer">
+                      <input type="checkbox" id="localIncludeSecrets" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                      <span class="ml-2 text-sm text-gray-700">包含密钥</span>
+                    </label>
+                  </div>
+                  <p class="mt-2 text-xs text-gray-500">本地文件更容易被转发或误传，勾「包含密钥」时需先设置加密密码。</p>
+                </div>
+
+                <div>
+                  <div class="text-xs font-medium text-gray-500 mb-2">文件</div>
+                  <div class="inline-block font-mono text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded px-3 py-2">substracker-backup-{datetime}.json</div>
+                  <p class="mt-2 text-xs text-gray-500">JSON 格式；下载后由浏览器保存，无法自动清理历史文件，所以不提供保留份数。</p>
+                </div>
+
+                <div>
+                  <div class="text-xs font-medium text-gray-500 mb-2">备份加密</div>
+                  <div class="max-w-md">
+                    <label for="localBackupEncryptPassword" class="block text-sm font-medium text-gray-700">
+                      加密密码
+                      <span id="LOCAL_BACKUP_ENCRYPT_PASSWORDStatus" class="ml-2 text-xs font-normal text-gray-500">未配置</span>
+                    </label>
+                    <div class="flex gap-2 mt-1">
+                      <input type="password" id="localBackupEncryptPassword" placeholder="留空 = 不加密 / 不修改" class="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                      <button type="button" id="clearLocalBackupEncryptPassword" class="px-3 py-2 text-xs rounded-md border border-red-300 text-red-600 hover:bg-red-50 whitespace-nowrap shrink-0">清空</button>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">AES-256-GCM，留空 = 不加密。</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3 flex-wrap px-5 py-4 border-t border-gray-100 bg-gray-50 rounded-b-lg">
+                <button type="button" id="exportBackupBtn" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium">
+                  <i class="fas fa-download mr-2"></i>下载备份 JSON
+                </button>
+                <span class="text-xs text-gray-500">导出后请妥善保存，含密钥时必须加密。</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 03 恢复 -->
+          <div>
+            <div class="flex items-center gap-3 mb-1">
+              <span class="text-xs font-semibold text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-full px-2 py-0.5">03</span>
+              <h4 class="text-base font-semibold text-gray-800">恢复</h4>
+            </div>
+            <p class="text-sm text-gray-500 mb-3">两个来源：本地文件、云端备份。文件内记录了备份范围，恢复时据此决定是否写设置、是否写密钥。</p>
+
+            <div class="bg-white border border-gray-200 rounded-lg">
+              <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-gray-100 flex-wrap">
+                <div class="flex items-center gap-2 text-sm font-medium text-gray-800">
+                  <i class="fas fa-undo text-indigo-500"></i>从备份恢复
+                </div>
+                <div class="inline-flex rounded-md border border-gray-300 overflow-hidden">
+                  <button type="button" data-restore-pane="file" class="px-3 py-1.5 text-sm text-gray-600 bg-white whitespace-nowrap">本地文件</button>
+                  <button type="button" data-restore-pane="cloud" class="px-3 py-1.5 text-sm text-gray-600 bg-white whitespace-nowrap">云端备份</button>
+                </div>
+              </div>
+
+              <div class="p-5">
+                <div id="restorePaneFile">
+                  <input type="file" id="importBackupFile" accept="application/json,.json" class="block w-full text-sm text-gray-600 border border-dashed border-gray-300 rounded-lg px-3 py-6 bg-gray-50 cursor-pointer">
+                  <div id="restoreFileInfo" class="mt-3 text-xs text-gray-500">未选择文件。加密备份需在下方填写解密密码。</div>
+                </div>
+
+                <div id="restorePaneCloud" class="hidden">
+                  <div class="flex items-center justify-between gap-3 flex-wrap mb-2">
+                    <span class="text-xs text-gray-500">只显示当前云端目标（WebDAV / S3）本应用前缀下的文件。</span>
+                    <button type="button" id="cloudFilesBtn" class="px-3 py-1.5 text-xs rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50">刷新列表</button>
+                  </div>
+                  <div id="cloudBackupList" class="text-sm text-gray-500">点「刷新列表」查看远端备份文件。</div>
+                </div>
+
+                <div class="mt-4 max-w-md">
+                  <label for="restorePassword" class="block text-xs font-medium text-gray-500">解密密码（加密备份需要）</label>
+                  <input type="password" id="restorePassword" placeholder="未加密可留空" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                </div>
+
+                <div class="mt-5 flex items-center gap-4">
+                  <label class="inline-flex items-center text-sm text-gray-700 cursor-pointer">
+                    <input type="radio" name="restoreMode" value="merge" class="form-radio h-4 w-4 text-indigo-600" checked>
+                    <span class="ml-2">合并</span>
+                  </label>
+                  <label class="inline-flex items-center text-sm text-gray-700 cursor-pointer">
+                    <input type="radio" name="restoreMode" value="replace" class="form-radio h-4 w-4 text-indigo-600">
+                    <span class="ml-2">覆盖</span>
+                  </label>
+                </div>
+                <p id="restoreModeHint" class="mt-2 text-xs text-gray-500">合并：按 ID 覆盖同名订阅，其余保留。</p>
+
+                <div class="mt-5 flex items-center gap-3 flex-wrap">
+                  <button type="button" id="importBackupBtn" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium">
+                    <i class="fas fa-undo mr-2"></i>开始恢复
+                  </button>
+                  <span class="text-xs text-gray-500">加密备份先验证密码；范围不含设置时不动配置，不含密钥时不覆盖 Token。</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="flex justify-end">
           <button type="submit" class="btn-primary text-white px-6 py-2 rounded-md text-sm font-medium">
             <i class="fas fa-save mr-2"></i>保存配置
           </button>
         </div>
       </form>
-
-      <!-- 备份与恢复（不在 configForm 内，避免触发表单提交） -->
-      <div class="config-section active mt-8" id="backupSection">
-        <h3 class="text-lg font-semibold text-gray-800 mb-2">
-          <i class="fas fa-file-export text-indigo-500 mr-2"></i>数据备份与恢复
-        </h3>
-        <p class="text-sm text-gray-500 mb-4">
-          导出系统配置、订阅列表与提醒规则，便于换账号部署或升级迁移。
-          默认导出<strong>不含</strong> Bot Token / API Key 等密钥；需要时可勾选「包含敏感配置」。
-        </p>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div class="bg-white border border-gray-200 rounded-lg p-4">
-            <h4 class="text-sm font-semibold text-gray-700 mb-3"><i class="fas fa-download mr-1"></i>导出备份</h4>
-            <label class="inline-flex items-center text-sm text-gray-700 mb-3 cursor-pointer">
-              <input type="checkbox" id="exportIncludeSecrets" class="form-checkbox h-4 w-4 text-indigo-600 rounded border-gray-300">
-              <span class="ml-2">包含敏感配置（Token / 密码等）</span>
-            </label>
-            <p class="text-xs text-amber-600 mb-3">勾选后请妥善保管 JSON 文件，勿上传公开仓库。</p>
-            <button type="button" id="exportBackupBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-              <i class="fas fa-file-download mr-2"></i>下载备份 JSON
-            </button>
-          </div>
-
-          <div class="bg-white border border-gray-200 rounded-lg p-4">
-            <h4 class="text-sm font-semibold text-gray-700 mb-3"><i class="fas fa-upload mr-1"></i>导入恢复</h4>
-            <input type="file" id="importBackupFile" accept="application/json,.json" class="block w-full text-sm text-gray-600 mb-3">
-            <div class="flex flex-col gap-2 mb-3">
-              <label class="inline-flex items-center text-sm text-gray-700 cursor-pointer">
-                <input type="radio" name="importMode" value="merge" class="form-radio h-4 w-4 text-indigo-600" checked>
-                <span class="ml-2">合并（按 ID 覆盖同名订阅，保留其余）</span>
-              </label>
-              <label class="inline-flex items-center text-sm text-gray-700 cursor-pointer">
-                <input type="radio" name="importMode" value="replace" class="form-radio h-4 w-4 text-indigo-600">
-                <span class="ml-2">覆盖（删除现有订阅后整包导入）</span>
-              </label>
-              <label class="inline-flex items-center text-sm text-gray-700 cursor-pointer">
-                <input type="checkbox" id="importIncludeSecrets" class="form-checkbox h-4 w-4 text-indigo-600 rounded border-gray-300">
-                <span class="ml-2">应用备份中的敏感配置（仅当备份含密钥时有效）</span>
-              </label>
-            </div>
-            <button type="button" id="importBackupBtn" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium">
-              <i class="fas fa-file-import mr-2"></i>从文件恢复
-            </button>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -841,6 +1120,10 @@
       setSecretStatus('SERVERCHAN_SENDKEY', cfg.SERVERCHAN_SENDKEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('PUSHPLUS_TOKEN', cfg.PUSHPLUS_TOKEN ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('WPUSH_APIKEY', cfg.WPUSH_APIKEY ? '已配置（已隐藏）' : '未配置');
+      setSecretStatus('WEBDAV_PASSWORD', cfg.WEBDAV_PASSWORD ? '已配置（已隐藏）' : '未配置');
+      setSecretStatus('CLOUD_BACKUP_ENCRYPT_PASSWORD', cfg.CLOUD_BACKUP_ENCRYPT_PASSWORD ? '已配置' : '未配置');
+      setSecretStatus('LOCAL_BACKUP_ENCRYPT_PASSWORD', cfg.LOCAL_BACKUP_ENCRYPT_PASSWORD ? '已配置' : '未配置');
+      setSecretStatus('S3_SECRET_ACCESS_KEY', cfg.S3_SECRET_ACCESS_KEY ? '已配置（已隐藏）' : '未配置');
     }
 
     function wireSecretInput(inputId, key) {
@@ -939,12 +1222,55 @@
           NTFY_TOKEN: config.NTFY_TOKEN_CONFIGURED === true,
           SERVERCHAN_SENDKEY: config.SERVERCHAN_SENDKEY_CONFIGURED === true,
           PUSHPLUS_TOKEN: config.PUSHPLUS_TOKEN_CONFIGURED === true,
-          WPUSH_APIKEY: config.WPUSH_APIKEY_CONFIGURED === true
+          WPUSH_APIKEY: config.WPUSH_APIKEY_CONFIGURED === true,
+          WEBDAV_PASSWORD: config.WEBDAV_PASSWORD_CONFIGURED === true,
+          S3_SECRET_ACCESS_KEY: config.S3_SECRET_ACCESS_KEY_CONFIGURED === true,
+          CLOUD_BACKUP_ENCRYPT_PASSWORD: config.CLOUD_BACKUP_ENCRYPT_PASSWORD_CONFIGURED === true,
+          LOCAL_BACKUP_ENCRYPT_PASSWORD: config.LOCAL_BACKUP_ENCRYPT_PASSWORD_CONFIGURED === true
         };
 
         updateAllSecretStatus();
         document.getElementById('debugLogs').checked = config.DEBUG_LOGS === true;
         document.getElementById('paymentHistoryLimit').value = Number(config.PAYMENT_HISTORY_LIMIT) || 100;
+
+        // 云端备份（WebDAV / S3）
+        const backupEnabledEl = document.getElementById('backupEnabled');
+        if (backupEnabledEl) {
+          backupEnabledEl.checked = config.BACKUP_ENABLED === true;
+          document.getElementById('backupProvider').value = config.BACKUP_PROVIDER === 's3' ? 's3' : 'webdav';
+          document.getElementById('backupSchedule').value = config.BACKUP_SCHEDULE || 'off';
+          document.getElementById('backupHour').value = Number.isFinite(Number(config.BACKUP_HOUR)) ? Number(config.BACKUP_HOUR) : 3;
+          document.getElementById('backupWeeklyDay').value = String(Number(config.BACKUP_WEEKLY_DAY) || 1);
+          document.getElementById('backupRetention').value = Number(config.BACKUP_RETENTION) || 7;
+          document.getElementById('cloudBackupScope').value = config.CLOUD_BACKUP_SCOPE === 'data' ? 'data' : 'settings';
+          document.getElementById('cloudIncludeSecrets').checked = config.CLOUD_BACKUP_INCLUDE_SECRETS === true;
+          document.getElementById('cloudBackupEncryptPassword').value = '';
+
+          document.getElementById('localBackupScope').value = config.LOCAL_BACKUP_SCOPE === 'settings' ? 'settings' : 'data';
+          document.getElementById('localIncludeSecrets').checked = config.LOCAL_BACKUP_INCLUDE_SECRETS === true;
+          document.getElementById('localBackupEncryptPassword').value = '';
+
+          document.getElementById('webdavUrl').value = config.WEBDAV_URL || '';
+          document.getElementById('webdavUsername').value = config.WEBDAV_USERNAME || '';
+          document.getElementById('webdavPath').value = config.WEBDAV_PATH || 'SubsTracker';
+          document.getElementById('webdavPassword').value = '';
+
+          document.getElementById('s3Endpoint').value = config.S3_ENDPOINT || '';
+          document.getElementById('s3Region').value = config.S3_REGION || 'auto';
+          document.getElementById('s3Bucket').value = config.S3_BUCKET || '';
+          document.getElementById('s3Prefix').value = config.S3_PREFIX || 'SubsTracker';
+          document.getElementById('s3AccessKeyId').value = config.S3_ACCESS_KEY_ID || '';
+          document.getElementById('s3SecretAccessKey').value = '';
+          document.getElementById('s3PathStyle').checked = config.S3_FORCE_PATH_STYLE !== false;
+
+          if (typeof window.__applyCloudBackupVisibility === 'function') {
+            window.__applyCloudBackupVisibility();
+          }
+          if (typeof window.__refreshBackupUi === 'function') {
+            window.__refreshBackupUi();
+          }
+        }
+
         const notificationHoursInput = document.getElementById('notificationHours');
         if (notificationHoursInput) {
           // 将通知小时数组格式化为逗号分隔的字符串，便于管理员查看与编辑
@@ -1161,6 +1487,32 @@
         ENABLED_NOTIFIERS: enabledNotifiers,
         TIMEZONE: document.getElementById('timezone').value.trim(),
 
+        // 云端备份（WebDAV / S3）+ 本地备份
+        BACKUP_ENABLED: document.getElementById('backupEnabled').checked === true,
+        BACKUP_PROVIDER: document.getElementById('backupProvider').value,
+        BACKUP_SCHEDULE: document.getElementById('backupSchedule').value,
+        BACKUP_HOUR: Number(document.getElementById('backupHour').value) || 3,
+        BACKUP_WEEKLY_DAY: Number(document.getElementById('backupWeeklyDay').value) || 1,
+        BACKUP_RETENTION: Number(document.getElementById('backupRetention').value) || 7,
+        CLOUD_BACKUP_SCOPE: document.getElementById('cloudBackupScope').value === 'data' ? 'data' : 'settings',
+        CLOUD_BACKUP_INCLUDE_SECRETS: document.getElementById('cloudIncludeSecrets').checked === true,
+        CLOUD_BACKUP_ENCRYPT_PASSWORD: document.getElementById('cloudBackupEncryptPassword').value,
+        LOCAL_BACKUP_SCOPE: document.getElementById('localBackupScope').value === 'settings' ? 'settings' : 'data',
+        LOCAL_BACKUP_INCLUDE_SECRETS: document.getElementById('localIncludeSecrets').checked === true,
+        LOCAL_BACKUP_ENCRYPT_PASSWORD: document.getElementById('localBackupEncryptPassword').value,
+        WEBDAV_URL: document.getElementById('webdavUrl').value.trim(),
+        WEBDAV_USERNAME: document.getElementById('webdavUsername').value.trim(),
+        // 留空 = 不修改；要清空走 CLEAR_SECRET_FIELDS
+        WEBDAV_PASSWORD: document.getElementById('webdavPassword').value,
+        WEBDAV_PATH: document.getElementById('webdavPath').value.trim(),
+        S3_ENDPOINT: document.getElementById('s3Endpoint').value.trim(),
+        S3_REGION: document.getElementById('s3Region').value.trim(),
+        S3_BUCKET: document.getElementById('s3Bucket').value.trim(),
+        S3_ACCESS_KEY_ID: document.getElementById('s3AccessKeyId').value.trim(),
+        S3_SECRET_ACCESS_KEY: document.getElementById('s3SecretAccessKey').value,
+        S3_PREFIX: document.getElementById('s3Prefix').value.trim(),
+        S3_FORCE_PATH_STYLE: document.getElementById('s3PathStyle').checked === true,
+
         // 标记“清空哪些密钥字段”
         CLEAR_SECRET_FIELDS: Array.from(CLEAR_SECRET_FIELDS),
 
@@ -1204,6 +1556,9 @@
 
         if (result.success) {
           showToast('配置保存成功', 'success');
+          if (typeof window.__refreshCloudBackupStatus === 'function') {
+            window.__refreshCloudBackupStatus();
+          }
           if (window.updateAppTheme) {    // 保存成功后立即应用主题，无需刷新
             window.updateAppTheme(config.THEME_MODE);
           }
@@ -1449,6 +1804,14 @@
       wireClearSecretButton('clearServerchanSendKey', 'serverchanSendKey', 'SERVERCHAN_SENDKEY');
       wireClearSecretButton('clearPushplusToken', 'pushplusToken', 'PUSHPLUS_TOKEN');
       if (document.getElementById('clearWpushApikey')) wireClearSecretButton('clearWpushApikey', 'wpushApikey', 'WPUSH_APIKEY');
+      wireSecretInput('webdavPassword', 'WEBDAV_PASSWORD');
+      wireSecretInput('s3SecretAccessKey', 'S3_SECRET_ACCESS_KEY');
+      wireSecretInput('cloudBackupEncryptPassword', 'CLOUD_BACKUP_ENCRYPT_PASSWORD');
+      wireSecretInput('localBackupEncryptPassword', 'LOCAL_BACKUP_ENCRYPT_PASSWORD');
+      wireClearSecretButton('clearWebdavPassword', 'webdavPassword', 'WEBDAV_PASSWORD');
+      wireClearSecretButton('clearS3SecretAccessKey', 's3SecretAccessKey', 'S3_SECRET_ACCESS_KEY');
+      wireClearSecretButton('clearCloudBackupEncryptPassword', 'cloudBackupEncryptPassword', 'CLOUD_BACKUP_ENCRYPT_PASSWORD');
+      wireClearSecretButton('clearLocalBackupEncryptPassword', 'localBackupEncryptPassword', 'LOCAL_BACKUP_ENCRYPT_PASSWORD');
 
       loadConfig();
 
@@ -1730,33 +2093,178 @@
     })();
 
     // ───────────────────────────────────────────────────────
-    // 备份导出 / 导入恢复
+    // 备份界面：范围切换 / 存储目标 / 恢复来源 / 保存配置
+    // ───────────────────────────────────────────────────────
+    (function () {
+      function paintButtons(selector, attr, activeValue, activeClass, idleClass) {
+        document.querySelectorAll(selector).forEach((btn) => {
+          const on = btn.getAttribute(attr) === activeValue;
+          activeClass.split(' ').forEach((cls) => btn.classList.toggle(cls, on));
+          idleClass.split(' ').forEach((cls) => btn.classList.toggle(cls, !on));
+        });
+      }
+
+      function initScope(group) {
+        const input = document.getElementById(group);
+        if (!input) return;
+        const value = input.value === 'settings' ? 'settings' : 'data';
+        paintButtons('[data-scope-for="' + group + '"]', 'data-scope-value', value, 'bg-indigo-600 text-white hover:bg-indigo-700', 'bg-white text-gray-600 hover:bg-gray-50');
+        document.querySelectorAll('[data-scope-for="' + group + '"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            input.value = btn.getAttribute('data-scope-value');
+            initScope(group);
+          });
+        });
+      }
+
+      function guardKeySwitch(inputId, secretKey, message) {
+        const el = document.getElementById(inputId);
+        if (!el) return;
+        el.addEventListener('change', () => {
+          const configured = !!(window.SECRET_CONFIGURED && window.SECRET_CONFIGURED[secretKey]);
+          if (el.checked && !configured) {
+            el.checked = false;
+            showToast(message, 'warning', 4500);
+          }
+        });
+      }
+      guardKeySwitch('cloudIncludeSecrets', 'CLOUD_BACKUP_ENCRYPT_PASSWORD', '包含密钥前，请先设置云端备份的加密密码');
+      guardKeySwitch('localIncludeSecrets', 'LOCAL_BACKUP_ENCRYPT_PASSWORD', '包含密钥前，请先设置本地备份的加密密码');
+
+      initScope('cloudBackupScope');
+      initScope('localBackupScope');
+
+      // 存储目标（WebDAV / S3）
+      const provider = document.getElementById('backupProvider');
+      const webdavBox = document.getElementById('webdavConfig');
+      const s3Box = document.getElementById('s3Config');
+      function applyVisibility() {
+        if (!provider) return;
+        const isS3 = provider.value === 's3';
+        if (webdavBox) webdavBox.classList.toggle('hidden', isS3);
+        if (s3Box) s3Box.classList.toggle('hidden', !isS3);
+        paintButtons('[data-provider-value]', 'data-provider-value', isS3 ? 's3' : 'webdav', 'bg-indigo-600 text-white hover:bg-indigo-700', 'bg-white text-gray-600 hover:bg-gray-50');
+      }
+      window.__applyCloudBackupVisibility = applyVisibility;
+      document.querySelectorAll('[data-provider-value]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (provider) provider.value = btn.getAttribute('data-provider-value');
+          applyVisibility();
+        });
+      });
+      applyVisibility();
+
+      // 自动备份摘要 + 每周几可用状态
+      const autoSwitch = document.getElementById('backupEnabled');
+      const scheduleEl = document.getElementById('backupSchedule');
+      const weeklyDayEl = document.getElementById('backupWeeklyDay');
+      const autoSummary = document.getElementById('cloudAutoSummary');
+      function refreshAutoSummary() {
+        if (scheduleEl) weeklyDayEl && (weeklyDayEl.disabled = scheduleEl.value !== 'weekly');
+        if (!autoSummary) return;
+        if (!autoSwitch || !autoSwitch.checked || !scheduleEl || scheduleEl.value === 'off') {
+          autoSummary.textContent = '自动备份未启用';
+          autoSummary.className = 'text-xs text-gray-500';
+          return;
+        }
+        const hour = (document.getElementById('backupHour') && document.getElementById('backupHour').value) || '3';
+        const retention = (document.getElementById('backupRetention') && document.getElementById('backupRetention').value) || '7';
+        autoSummary.textContent =
+          (scheduleEl.value === 'weekly' ? '每周 · ' : '每天 · ') + '0' + String(hour).slice(-2) + ':00 · 保留 ' + retention + ' 份';
+        autoSummary.className = 'text-xs text-green-600';
+      }
+      [autoSwitch, scheduleEl, document.getElementById('backupHour'), document.getElementById('backupRetention')].forEach((el) => {
+        if (el) el.addEventListener('change', refreshAutoSummary);
+      });
+      if (autoSwitch) autoSwitch.addEventListener('change', refreshAutoSummary);
+      refreshAutoSummary();
+      window.__refreshBackupUi = function () {
+        initScope('cloudBackupScope');
+        initScope('localBackupScope');
+        applyVisibility();
+        refreshAutoSummary();
+      };
+
+      // 恢复来源 tabs + 模式说明
+      const MODE_HINT = {
+        merge: '合并：按 ID 覆盖同名订阅，其余保留。',
+        replace: '覆盖：清空现有订阅后整包导入，适合换号迁移。'
+      };
+      function paintRestorePane(src) {
+        document.querySelectorAll('[data-restore-pane]').forEach((btn) => {
+          const on = btn.getAttribute('data-restore-pane') === src;
+          ['bg-indigo-600', 'text-white', 'hover:bg-indigo-700'].forEach((cls) => btn.classList.toggle(cls, on));
+          ['bg-white', 'text-gray-600', 'hover:bg-gray-50'].forEach((cls) => btn.classList.toggle(cls, !on));
+        });
+        const filePane = document.getElementById('restorePaneFile');
+        const cloudPane = document.getElementById('restorePaneCloud');
+        if (filePane) filePane.classList.toggle('hidden', src !== 'file');
+        if (cloudPane) cloudPane.classList.toggle('hidden', src !== 'cloud');
+        window.__restoreSource = src;
+      }
+      document.querySelectorAll('[data-restore-pane]').forEach((btn) => {
+        btn.addEventListener('click', () => paintRestorePane(btn.getAttribute('data-restore-pane')));
+      });
+      paintRestorePane('file');
+
+      document.querySelectorAll('input[name="restoreMode"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+          const hint = document.getElementById('restoreModeHint');
+          if (hint) hint.textContent = MODE_HINT[radio.value] || MODE_HINT.merge;
+        });
+      });
+
+      const saveBtn = document.getElementById('backupSaveBtn');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', () => {
+          const form = document.getElementById('configForm');
+          if (form) form.requestSubmit();
+        });
+      }
+    })();
+
+    // ───────────────────────────────────────────────────────
+    // 本地备份：下载 / 选择文件 / 恢复
     // ───────────────────────────────────────────────────────
     (function () {
       const exportBtn = document.getElementById('exportBackupBtn');
       const importBtn = document.getElementById('importBackupBtn');
+      const fileInput = document.getElementById('importBackupFile');
+      const fileInfo = document.getElementById('restoreFileInfo');
       if (!exportBtn || !importBtn) return;
 
+      function readMode() {
+        const el = document.querySelector('input[name="restoreMode"]:checked');
+        return el && el.value === 'replace' ? 'replace' : 'merge';
+      }
+
       exportBtn.addEventListener('click', async () => {
-        const includeSecrets = document.getElementById('exportIncludeSecrets').checked;
-        if (includeSecrets && !confirm('将导出包含 Token / 密钥的完整备份，请确认文件会安全保存。继续？')) {
+        const scope = document.getElementById('localBackupScope').value === 'settings' ? 'settings' : 'data';
+        const includeSecrets =
+          scope === 'settings' && document.getElementById('localIncludeSecrets').checked === true;
+        if (includeSecrets && !confirm('备份将包含 Token / 密码等密钥（加密后下载），请确认文件会安全保存。继续？')) {
           return;
         }
         const original = exportBtn.innerHTML;
         exportBtn.disabled = true;
         exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>导出中...';
         try {
-          const url = '/api/backup?includeSecrets=' + (includeSecrets ? '1' : '0');
+          const url = '/api/backup?scope=' + scope + '&includeSecrets=' + (includeSecrets ? '1' : '0');
           const res = await apiFetch(url);
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.message || ('HTTP ' + res.status));
           }
           const blob = await res.blob();
+          const disposition = res.headers.get('Content-Disposition') || '';
+          const match = disposition.match(/filename="([^"]+)"/);
+          const fileName =
+            (match && match[1]) ||
+            'substracker-backup-' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + '.json';
           const a = document.createElement('a');
           const objectUrl = URL.createObjectURL(blob);
           a.href = objectUrl;
-          a.download = 'substracker-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+          a.download = fileName;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -1772,39 +2280,69 @@
         }
       });
 
+      if (fileInput) {
+        fileInput.addEventListener('change', async () => {
+          const file = fileInput.files && fileInput.files[0];
+          if (!file) {
+            if (fileInfo) fileInfo.textContent = '未选择文件。加密备份需在下方填写解密密码。';
+            return;
+          }
+          let meta = '';
+          try {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            if (parsed && parsed.format === 'substracker-backup-encrypted') {
+              meta = ' · 已加密';
+            } else if (parsed && parsed.format === 'substracker-backup') {
+              const scopeLabel = parsed.scope === 'data' ? '数据' : '数据 + 设置';
+              meta =
+                ' · 范围「' + scopeLabel + '」· ' +
+                (parsed.includeSecrets ? '含密钥' : '不含密钥') + ' · ' +
+                (Array.isArray(parsed.subscriptions) ? parsed.subscriptions.length : 0) + ' 条订阅';
+            }
+          } catch (_) {
+            meta = ' · 不是合法 JSON';
+          }
+          if (fileInfo) {
+            fileInfo.textContent =
+              file.name + ' · ' + (file.size / 1024).toFixed(1) + ' KB' + meta;
+          }
+        });
+      }
+
       importBtn.addEventListener('click', async () => {
-        const fileInput = document.getElementById('importBackupFile');
+        if (window.__restoreSource === 'cloud') {
+          showToast('请在云端备份列表中选一份文件，点该行的「恢复」', 'warning', 4500);
+          return;
+        }
         const file = fileInput && fileInput.files && fileInput.files[0];
         if (!file) {
           showToast('请先选择备份 JSON 文件', 'warning');
           return;
         }
-        const modeEl = document.querySelector('input[name="importMode"]:checked');
-        const mode = modeEl ? modeEl.value : 'merge';
-        const includeSecrets = document.getElementById('importIncludeSecrets').checked;
+        const mode = readMode();
+        const passwordEl = document.getElementById('restorePassword');
+        const password = passwordEl ? passwordEl.value : '';
 
         if (mode === 'replace' && !confirm('覆盖模式会删除当前全部订阅后再导入，且不可撤销。确定继续？')) {
           return;
         }
-        if (!confirm('确认从备份恢复？建议先导出一份当前数据作为回滚。')) {
-          return;
-        }
+        if (!confirm('确认从备份恢复？建议先导出一份当前数据作为回滚。')) return;
 
         const original = importBtn.innerHTML;
         importBtn.disabled = true;
         importBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>恢复中...';
         try {
-          const text = await file.text();
           let backup;
           try {
-            backup = JSON.parse(text);
+            backup = JSON.parse(await file.text());
           } catch {
             throw new Error('文件不是合法 JSON');
           }
           const res = await apiFetch('/api/restore', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ backup, mode, includeSecrets })
+            body: JSON.stringify({ backup, mode, password })
           });
           const result = await res.json().catch(() => ({}));
           if (!res.ok || !result.success) {
@@ -1817,12 +2355,7 @@
             'success',
             5000
           );
-          // 重新加载配置表单
-          if (typeof loadConfig === 'function') {
-            try { loadConfig(); } catch (_) { /* ignore */ }
-          } else {
-            setTimeout(function () { location.reload(); }, 800);
-          }
+          setTimeout(function () { location.reload(); }, 800);
         } catch (e) {
           if (e && e.message === 'AUTH_EXPIRED') return;
           console.error(e);
@@ -1833,6 +2366,262 @@
         }
       });
     })();
+
+    // ───────────────────────────────────────────────────────
+    // 云端备份：连接测试 / 立即备份 / 列表 / 恢复
+    // ───────────────────────────────────────────────────────
+    (function () {
+      const providerEl = document.getElementById('backupProvider');
+      if (!providerEl) return;
+      const listBox = document.getElementById('cloudBackupList');
+
+      function fieldValue(id) {
+        const el = document.getElementById(id);
+        return el ? String(el.value || '').trim() : '';
+      }
+
+      function collectOverrides() {
+        const overrides = {
+          BACKUP_ENABLED: document.getElementById('backupEnabled').checked === true,
+          BACKUP_PROVIDER: providerEl.value,
+          BACKUP_SCHEDULE: fieldValue('backupSchedule') || 'off',
+          BACKUP_HOUR: Number(fieldValue('backupHour') || 3),
+          BACKUP_WEEKLY_DAY: Number(fieldValue('backupWeeklyDay') || 1),
+          BACKUP_RETENTION: Number(fieldValue('backupRetention') || 7),
+          CLOUD_BACKUP_SCOPE: document.getElementById('cloudBackupScope').value === 'data' ? 'data' : 'settings',
+          CLOUD_BACKUP_INCLUDE_SECRETS: document.getElementById('cloudIncludeSecrets').checked === true
+        };
+
+        // 密码留空 = 沿用已保存值
+        const pwd = document.getElementById('cloudBackupEncryptPassword').value;
+        if (pwd) overrides.CLOUD_BACKUP_ENCRYPT_PASSWORD = pwd;
+
+        if (providerEl.value === 's3') {
+          overrides.S3_ENDPOINT = fieldValue('s3Endpoint');
+          overrides.S3_REGION = fieldValue('s3Region') || 'auto';
+          overrides.S3_BUCKET = fieldValue('s3Bucket');
+          overrides.S3_ACCESS_KEY_ID = fieldValue('s3AccessKeyId');
+          overrides.S3_SECRET_ACCESS_KEY = document.getElementById('s3SecretAccessKey').value;
+          overrides.S3_PREFIX = fieldValue('s3Prefix');
+          overrides.S3_FORCE_PATH_STYLE = document.getElementById('s3PathStyle').checked === true;
+        } else {
+          overrides.WEBDAV_URL = fieldValue('webdavUrl');
+          overrides.WEBDAV_USERNAME = fieldValue('webdavUsername');
+          overrides.WEBDAV_PASSWORD = document.getElementById('webdavPassword').value;
+          overrides.WEBDAV_PATH = fieldValue('webdavPath');
+        }
+
+        return overrides;
+      }
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatBytes(size) {
+        const n = Number(size);
+        if (!Number.isFinite(n) || n <= 0) return '-';
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        return (n / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      async function refreshStatus() {
+        try {
+          const res = await apiFetch('/api/backup/cloud/status');
+          if (!res.ok) return;
+          const payload = await res.json().catch(() => ({}));
+          const last = (payload.data || {}).lastRun || {};
+          const el = document.getElementById('cloudBackupLastRun');
+          if (!el) return;
+          if (!last.at) {
+            el.textContent = '尚未执行';
+            el.className = 'text-xs text-gray-500';
+            return;
+          }
+          const timeText = new Date(last.at).toLocaleString();
+          if (last.status === 'success') {
+            el.textContent = '上次成功：' + timeText + (last.size ? ' · ' + formatBytes(last.size) : '');
+            el.className = 'text-xs text-green-600';
+          } else {
+            el.textContent = '上次失败：' + timeText + (last.message ? '（' + last.message + '）' : '');
+            el.className = 'text-xs text-red-600';
+          }
+        } catch (_) {
+          /* ignore */
+        }
+      }
+      window.__refreshCloudBackupStatus = refreshStatus;
+      refreshStatus();
+
+      function renderFiles(files) {
+        if (!listBox) return;
+        if (!files || !files.length) {
+          listBox.innerHTML = '<span class="text-gray-500">远端还没有备份文件。</span>';
+          return;
+        }
+        const rows = files
+          .map(
+            (file) =>
+              '<tr class="border-t border-gray-100">' +
+              '<td class="py-2 pr-3 font-mono text-xs break-all">' + escapeHtml(file.name) + '</td>' +
+              '<td class="py-2 pr-3 whitespace-nowrap text-xs text-gray-500">' + formatBytes(file.size) + '</td>' +
+              '<td class="py-2 pr-3 whitespace-nowrap text-xs text-gray-500">' +
+              (file.modifiedAt ? escapeHtml(new Date(file.modifiedAt).toLocaleString()) : '-') +
+              '</td>' +
+              '<td class="py-2 text-right whitespace-nowrap">' +
+              '<button type="button" class="text-xs px-2 py-1 rounded border border-indigo-300 text-indigo-600 hover:bg-indigo-50" ' +
+              'data-restore="' + escapeHtml(file.name) + '">恢复</button>' +
+              '</td>' +
+              '</tr>'
+          )
+          .join('');
+
+        listBox.innerHTML =
+          '<div class="overflow-x-auto"><table class="w-full text-sm">' +
+          '<thead><tr class="text-left text-xs text-gray-500">' +
+          '<th class="pb-2">文件名</th><th class="pb-2">大小</th><th class="pb-2">时间</th><th class="pb-2 text-right">操作</th>' +
+          '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+      }
+
+      async function refreshFiles(options) {
+        const silent = !!(options && options.silent);
+        try {
+          const res = await apiFetch('/api/backup/cloud/files');
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok || !payload.success) {
+            throw new Error(payload.message || ('HTTP ' + res.status));
+          }
+          renderFiles(payload.data || []);
+        } catch (error) {
+          if (error && error.message === 'AUTH_EXPIRED') return;
+          if (!silent) showToast('读取备份列表失败: ' + (error.message || error), 'error', 6000);
+          if (listBox) listBox.innerHTML = '<span class="text-red-500">无法读取远端备份列表。</span>';
+        }
+      }
+
+      const testBtn = document.getElementById('cloudTestBtn');
+      if (testBtn) {
+        testBtn.addEventListener('click', async () => {
+          const original = testBtn.innerHTML;
+          testBtn.disabled = true;
+          testBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>测试中...';
+          try {
+            const res = await apiFetch('/api/backup/cloud/test', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ overrides: collectOverrides() })
+            });
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok || !result.success) throw new Error(result.message || ('HTTP ' + res.status));
+            showToast(result.message || '连接成功', 'success');
+            refreshStatus();
+          } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
+            showToast('连接失败: ' + (error.message || error), 'error', 6000);
+          } finally {
+            testBtn.disabled = false;
+            testBtn.innerHTML = original;
+          }
+        });
+      }
+
+      const runBtn = document.getElementById('cloudRunBtn');
+      if (runBtn) {
+        runBtn.addEventListener('click', async () => {
+          if (document.getElementById('cloudIncludeSecrets').checked) {
+            if (!confirm('备份将包含 Token / 密码等密钥，确认继续？')) return;
+          }
+          const original = runBtn.innerHTML;
+          runBtn.disabled = true;
+          runBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>备份中...';
+          try {
+            const res = await apiFetch('/api/backup/cloud/run', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ overrides: collectOverrides() })
+            });
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok || !result.success) throw new Error(result.message || ('HTTP ' + res.status));
+            const data = result.data || {};
+            showToast('备份成功: ' + (data.file || '') + '（' + formatBytes(data.size) + '）', 'success', 6000);
+            refreshStatus();
+            refreshFiles({ silent: true });
+          } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
+            showToast('备份失败: ' + (error.message || error), 'error', 8000);
+            refreshStatus();
+          } finally {
+            runBtn.disabled = false;
+            runBtn.innerHTML = original;
+          }
+        });
+      }
+
+      const filesBtn = document.getElementById('cloudFilesBtn');
+      if (filesBtn) {
+        filesBtn.addEventListener('click', async () => {
+          const original = filesBtn.innerHTML;
+          filesBtn.disabled = true;
+          filesBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>加载中...';
+          try {
+            await refreshFiles();
+          } finally {
+            filesBtn.disabled = false;
+            filesBtn.innerHTML = original;
+          }
+        });
+      }
+
+      if (listBox) {
+        listBox.addEventListener('click', async (event) => {
+          const button = event.target.closest('[data-restore]');
+          if (!button) return;
+          const file = button.getAttribute('data-restore');
+          const modeEl = document.querySelector('input[name="restoreMode"]:checked');
+          const mode = modeEl && modeEl.value === 'replace' ? 'replace' : 'merge';
+
+          if (mode === 'replace' && !confirm('覆盖恢复会删除当前全部订阅后再导入，且不可撤销。确定继续？')) return;
+          if (!confirm('确认从远端备份恢复？建议先手动备份一份当前数据。')) return;
+
+          const passwordInput = document.getElementById('restorePassword');
+          const password = passwordInput ? passwordInput.value : '';
+          if (!password && !confirm('未填写密码，仅当备份未加密时才能恢复。继续？')) return;
+
+          const original = button.innerHTML;
+          button.disabled = true;
+          button.innerHTML = '恢复中...';
+          try {
+            const res = await apiFetch('/api/backup/cloud/restore', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ file, mode, password })
+            });
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok || !result.success) throw new Error(result.message || ('HTTP ' + res.status));
+            const stats = result.stats || {};
+            showToast(
+              '恢复成功：订阅 ' + (stats.subscriptions || 0) + ' 条，规则 ' + (stats.reminderRules || 0) + ' 条',
+              'success',
+              5000
+            );
+            setTimeout(function () { location.reload(); }, 800);
+          } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
+            showToast('恢复失败: ' + (error.message || error), 'error', 6000);
+          } finally {
+            button.disabled = false;
+            button.innerHTML = original;
+          }
+        });
+      }
+    })();
+
   </script>
 </body>
 </html>
