@@ -1,35 +1,44 @@
-import { MS_PER_DAY, getCurrentTimeInTimezone, getTimezoneDateParts } from './time.js';
+import { MS_PER_DAY, getCurrentTimeInTimezone, getDaysBetween, getTimezoneDateParts } from './time.js';
 
 const CATEGORY_SEPARATOR_REGEX = /[\/，,\s]+/;
 
-// 汇率配置 (以 CNY 为基准，当 API 不可用或缺少特定币种如 TWD 时使用)
+// 兜底汇率配置（单位：1 CNY 可兑换的外币数量，与 Frankfurter ?base=CNY 返回口径一致）
+// 当汇率接口不可用或缺少特定币种（如 ECB 未收录的 TWD）时使用
 const FALLBACK_RATES = {
   'CNY': 1,
-  'USD': 6.98,
-  'HKD': 0.90,
-  'TWD': 0.22,
-  'JPY': 0.044,
-  'EUR': 8.16,
-  'GBP': 9.40,
-  'KRW': 0.0048,
-  'TRY': 0.16
+  'USD': 0.1389,
+  'HKD': 1.087,
+  'TWD': 4.545,
+  'JPY': 21.28,
+  'EUR': 0.1282,
+  'GBP': 0.1099,
+  'KRW': 192.31,
+  'TRY': 5.0
 };
 
 async function getDynamicRates(env) {
-  const CACHE_KEY = 'SYSTEM_EXCHANGE_RATES';
+  const CACHE_KEY = 'SYSTEM_EXCHANGE_RATES_V2';
   const CACHE_TTL = 86400000; // 24小时
 
   try {
     const cached = await env.SUBSCRIPTIONS_KV.get(CACHE_KEY, { type: 'json' });
-    if (cached && cached.ts && (Date.now() - cached.ts < CACHE_TTL)) {
+    if (cached && cached.ts && cached.rates && (Date.now() - cached.ts < CACHE_TTL)) {
       return cached.rates;
     }
-    const response = await fetch('https://api.frankfurter.dev/v1/latest?base=CNY');
+    const fetchInit = {};
+    try {
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchInit.signal = AbortSignal.timeout(5000);
+      }
+    } catch {
+      /* ignore */
+    }
+    const response = await fetch('https://api.frankfurter.dev/v1/latest?base=CNY', fetchInit);
     if (response.ok) {
       const data = await response.json();
       const newRates = {
         ...FALLBACK_RATES,
-        ...data.rates,
+        ...(data && data.rates && typeof data.rates === 'object' ? data.rates : {}),
         'CNY': 1
       };
 
@@ -49,12 +58,13 @@ async function getDynamicRates(env) {
 }
 
 function convertToCNY(amount, currency, rates) {
-  if (!amount || amount <= 0) return 0;
-  const code = currency || 'CNY';
-  if (code === 'CNY') return amount;
-  const rate = rates[code];
-  if (!rate) return amount;
-  return amount / rate;
+  const num = Number(amount);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const code = String(currency || 'CNY').trim().toUpperCase();
+  if (code === 'CNY') return num;
+  const rate = rates && rates[code];
+  if (!Number.isFinite(rate) || rate <= 0) return num;
+  return num / rate;
 }
 
 function calculateMonthlyExpense(subscriptions, timezone, rates) {
@@ -67,11 +77,12 @@ function calculateMonthlyExpense(subscriptions, timezone, rates) {
   subscriptions.forEach(sub => {
     const paymentHistory = sub.paymentHistory || [];
     paymentHistory.forEach(payment => {
-      if (!payment.amount || payment.amount <= 0) return;
+      if (!payment || !payment.amount || payment.amount <= 0) return;
       const paymentDate = new Date(payment.date);
+      if (Number.isNaN(paymentDate.getTime())) return;
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === currentYear && paymentParts.month === currentMonth) {
-        amount += convertToCNY(payment.amount, sub.currency, rates);
+        amount += convertToCNY(payment.amount, payment.currency || sub.currency, rates);
       }
     });
   });
@@ -82,11 +93,12 @@ function calculateMonthlyExpense(subscriptions, timezone, rates) {
   subscriptions.forEach(sub => {
     const paymentHistory = sub.paymentHistory || [];
     paymentHistory.forEach(payment => {
-      if (!payment.amount || payment.amount <= 0) return;
+      if (!payment || !payment.amount || payment.amount <= 0) return;
       const paymentDate = new Date(payment.date);
+      if (Number.isNaN(paymentDate.getTime())) return;
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === lastMonthYear && paymentParts.month === lastMonth) {
-        lastMonthAmount += convertToCNY(payment.amount, sub.currency, rates);
+        lastMonthAmount += convertToCNY(payment.amount, payment.currency || sub.currency, rates);
       }
     });
   });
@@ -113,11 +125,12 @@ function calculateYearlyExpense(subscriptions, timezone, rates) {
   subscriptions.forEach(sub => {
     const paymentHistory = sub.paymentHistory || [];
     paymentHistory.forEach(payment => {
-      if (!payment.amount || payment.amount <= 0) return;
+      if (!payment || !payment.amount || payment.amount <= 0) return;
       const paymentDate = new Date(payment.date);
+      if (Number.isNaN(paymentDate.getTime())) return;
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === currentYear) {
-        amount += convertToCNY(payment.amount, sub.currency, rates);
+        amount += convertToCNY(payment.amount, payment.currency || sub.currency, rates);
       }
     });
   });
@@ -133,13 +146,14 @@ function getRecentPayments(subscriptions, timezone) {
   subscriptions.forEach(sub => {
     const paymentHistory = sub.paymentHistory || [];
     paymentHistory.forEach(payment => {
-      if (!payment.amount || payment.amount <= 0) return;
+      if (!payment || !payment.amount || payment.amount <= 0) return;
       const paymentDate = new Date(payment.date);
+      if (Number.isNaN(paymentDate.getTime())) return;
       if (paymentDate >= sevenDaysAgo && paymentDate <= now) {
         recentPayments.push({
           name: sub.name,
           amount: payment.amount,
-          currency: sub.currency || 'CNY',
+          currency: payment.currency || sub.currency || 'CNY',
           customType: sub.customType,
           paymentDate: payment.date,
           note: payment.note
@@ -152,16 +166,17 @@ function getRecentPayments(subscriptions, timezone) {
 
 function getUpcomingRenewals(subscriptions, timezone) {
   const now = getCurrentTimeInTimezone(timezone);
-  const sevenDaysLater = new Date(now.getTime() + 7 * MS_PER_DAY);
   return subscriptions
     .filter(sub => {
-      if (!sub.isActive) return false;
+      if (!sub || !sub.isActive || !sub.expiryDate) return false;
       const renewalDate = new Date(sub.expiryDate);
-      return renewalDate >= now && renewalDate <= sevenDaysLater;
+      if (Number.isNaN(renewalDate.getTime())) return false;
+      const days = getDaysBetween(now, renewalDate, timezone);
+      return days >= 0 && days <= 7;
     })
     .map(sub => {
       const renewalDate = new Date(sub.expiryDate);
-      const daysUntilRenewal = Math.ceil((renewalDate - now) / MS_PER_DAY);
+      const daysUntilRenewal = getDaysBetween(now, renewalDate, timezone);
       return {
         name: sub.name,
         amount: sub.amount || 0,
@@ -183,12 +198,13 @@ function getExpenseByType(subscriptions, timezone, rates) {
   subscriptions.forEach(sub => {
     const paymentHistory = sub.paymentHistory || [];
     paymentHistory.forEach(payment => {
-      if (!payment.amount || payment.amount <= 0) return;
+      if (!payment || !payment.amount || payment.amount <= 0) return;
       const paymentDate = new Date(payment.date);
+      if (Number.isNaN(paymentDate.getTime())) return;
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === currentYear) {
         const type = sub.customType || '未分类';
-        const amountCNY = convertToCNY(payment.amount, sub.currency, rates);
+        const amountCNY = convertToCNY(payment.amount, payment.currency || sub.currency, rates);
         typeMap[type] = (typeMap[type] || 0) + amountCNY;
         total += amountCNY;
       }
@@ -214,16 +230,19 @@ function getExpenseByCategory(subscriptions, timezone, rates) {
   subscriptions.forEach(sub => {
     const paymentHistory = sub.paymentHistory || [];
     paymentHistory.forEach(payment => {
-      if (!payment.amount || payment.amount <= 0) return;
+      if (!payment || !payment.amount || payment.amount <= 0) return;
       const paymentDate = new Date(payment.date);
+      if (Number.isNaN(paymentDate.getTime())) return;
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === currentYear) {
-        const categories = sub.category ? sub.category.split(CATEGORY_SEPARATOR_REGEX).filter(c => c.trim()) : ['未分类'];
-        const amountCNY = convertToCNY(payment.amount, sub.currency, rates);
+        const split = sub.category
+          ? String(sub.category).split(CATEGORY_SEPARATOR_REGEX).map(c => c.trim()).filter(Boolean)
+          : [];
+        const categories = split.length > 0 ? split : ['未分类'];
+        const amountCNY = convertToCNY(payment.amount, payment.currency || sub.currency, rates);
 
         categories.forEach(category => {
-          const cat = category.trim() || '未分类';
-          categoryMap[cat] = (categoryMap[cat] || 0) + amountCNY / categories.length;
+          categoryMap[category] = (categoryMap[category] || 0) + amountCNY / categories.length;
         });
         total += amountCNY;
       }
