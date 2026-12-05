@@ -137,3 +137,30 @@ describe('ApiClient 回归测试', () => {
     expect(res).toBeNull();
   });
 });
+
+describe('adminPage 回归检查', () => {
+  it('已修复存储型 XSS（移除内联支付记录 onclick，自定义下拉改用 textContent）', () => {
+    expect(adminPage).not.toContain('onclick="editPaymentRecord(');
+    expect(adminPage).not.toContain('onclick="deletePaymentRecord(');
+    expect(adminPage).toContain('data-action="edit-payment"');
+    expect(adminPage).toContain('data-action="delete-payment"');
+    expect(adminPage).toContain('item.textContent = String(opt)');
+  });
+
+  it('已移除脆弱的 MutationObserver/500ms 提醒规则轮询与 2s 时区轮询，改用直拉与 storage 事件', () => {
+    expect(adminPage).not.toContain('new MutationObserver');
+    expect(adminPage).not.toContain('setInterval(checkTimezoneUpdate');
+    expect(adminPage).toContain('editModalReqSeq');
+    expect(adminPage).toContain("window.addEventListener('storage'");
+  });
+
+  it('已修复 startDate 监听互斥、endOfMonth 禁用复位、全局 scroll 泄漏、colspan=7 与 Tailwind v2 兼容', () => {
+    expect(adminPage).toContain('dataset.lunarBound');
+    expect(adminPage).toContain('dataset.calcBound');
+    expect(adminPage).toContain('syncEndOfMonthState');
+    expect(adminPage).toContain('window.__tooltipScrollBound');
+    expect(adminPage).not.toContain('colspan="6"');
+    expect(adminPage).not.toMatch(/(?<![-\w])(?:min-w-\[|h-\[|text-orange-|shrink-0)\b/);
+    expect(adminPage).not.toContain('// 美元');
+  });
+});
