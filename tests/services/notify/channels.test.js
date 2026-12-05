@@ -18,7 +18,7 @@ import { notifyxChannel } from '../../../src/services/notify/notifyx.js';
 import { barkChannel } from '../../../src/services/notify/bark.js';
 import { wecomChannel } from '../../../src/services/notify/wechat.js';
 import { gotifyChannel } from '../../../src/services/notify/gotify.js';
-import { serverChanChannel } from '../../../src/services/notify/serverchan.js';
+import { serverChanChannel, resolveServerChanEndpoint } from '../../../src/services/notify/serverchan.js';
 import { pushplusChannel } from '../../../src/services/notify/pushplus.js';
 import { wpushChannel } from '../../../src/services/notify/wpush.js';
 import { emailChannel } from '../../../src/services/notify/email.js';
@@ -437,5 +437,174 @@ describe('wpushChannel', () => {
   it('配置缺失 → 直接失败', async () => {
     const r = await wpushChannel.send({ title: 'T', content: 'C' }, {});
     expect(r.success).toBe(false);
+  });
+});
+
+describe('serverChanChannel（Turbo / Server酱 3 / Max 路由与脱敏）', () => {
+  it('resolveServerChanEndpoint：正确路由 Max / SC3 / Turbo 并自动去除首尾空白、严格保留大小写', () => {
+    const maxKey = 'scx-12345-AbCdEfGhIjKlMnOpQrStUvWx';
+    const maxRes = resolveServerChanEndpoint(`  ${maxKey}  `);
+    expect(maxRes).toEqual({
+      ok: true,
+      sendkey: maxKey,
+      endpoint: 'https://12345.max.ft07.com/scx-12345-AbCdEfGhIjKlMnOpQrStUvWx.send'
+    });
+
+    const sc3Key = 'sctp12345tAbCdEf';
+    expect(resolveServerChanEndpoint(sc3Key)).toEqual({
+      ok: true,
+      sendkey: sc3Key,
+      endpoint: 'https://12345.push.ft07.com/send/sctp12345tAbCdEf.send'
+    });
+
+    const turboKey = 'SCT12345TAbCdEf';
+    expect(resolveServerChanEndpoint(turboKey)).toEqual({
+      ok: true,
+      sendkey: turboKey,
+      endpoint: 'https://sctapi.ftqq.com/SCT12345TAbCdEf.send'
+    });
+  });
+
+  it('send：Server酱 Max 路由至 <uid>.max.ft07.com 并发送表单 POST', async () => {
+    const captured = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      captured(url, init);
+      return jsonResponse({ code: 0, message: '', data: { pushid: '1' } });
+    });
+
+    const sendkey = 'scx-12345-AbCdEfGhIjKlMnOpQrStUvWx';
+    const r = await serverChanChannel.send(
+      { title: '订阅提醒', content: 'Netflix 将于明天到期' },
+      { SERVERCHAN_SENDKEY: ` ${sendkey} ` }
+    );
+
+    expect(r.success).toBe(true);
+    expect(r.channel).toBe('serverchan');
+    expect(captured).toHaveBeenCalledTimes(1);
+    const [url, init] = captured.mock.calls[0];
+    expect(url).toBe('https://12345.max.ft07.com/scx-12345-AbCdEfGhIjKlMnOpQrStUvWx.send');
+    expect(init.method).toBe('POST');
+    expect(init.headers['Content-Type']).toBe('application/x-www-form-urlencoded');
+    const params = new URLSearchParams(init.body);
+    expect(params.get('title')).toBe('订阅提醒');
+    expect(params.get('desp')).toContain('Netflix 将于明天到期');
+  });
+
+  it('send：Server酱 3 路由至 <uid>.push.ft07.com/send/<key>.send', async () => {
+    const captured = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      captured(url, init);
+      return jsonResponse({ code: 0, message: '' });
+    });
+
+    const r = await serverChanChannel.send(
+      { title: 'SC3 标题', content: 'SC3 内容' },
+      { SERVERCHAN_SENDKEY: 'sctp12345tAbCdEf' }
+    );
+
+    expect(r.success).toBe(true);
+    const [url, init] = captured.mock.calls[0];
+    expect(url).toBe('https://12345.push.ft07.com/send/sctp12345tAbCdEf.send');
+    expect(init.method).toBe('POST');
+    expect(init.headers['Content-Type']).toBe('application/x-www-form-urlencoded');
+    const params = new URLSearchParams(init.body);
+    expect(params.get('title')).toBe('SC3 标题');
+    expect(params.get('desp')).toContain('SC3 内容');
+  });
+
+  it('send：Server酱 Turbo 路由至 sctapi.ftqq.com/<key>.send', async () => {
+    const captured = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      captured(url, init);
+      return jsonResponse({ code: 0, message: '' });
+    });
+
+    const r = await serverChanChannel.send(
+      { title: 'Turbo 标题', content: 'Turbo 内容' },
+      { SERVERCHAN_SENDKEY: 'SCT12345TAbCdEf' }
+    );
+
+    expect(r.success).toBe(true);
+    const [url, init] = captured.mock.calls[0];
+    expect(url).toBe('https://sctapi.ftqq.com/SCT12345TAbCdEf.send');
+    expect(init.method).toBe('POST');
+    expect(init.headers['Content-Type']).toBe('application/x-www-form-urlencoded');
+  });
+
+  it.each([
+    'scx-0-abc',
+    'scx-abc-def',
+    'scx-1-',
+    'scx-1',
+    'scx-123456789012345678901-abc'
+  ])('非法 scx- SendKey (%s)：显式报错、不回退 sctapi 且错误信息不泄露密钥', async (badKey) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    const v = serverChanChannel.validateConfig({ SERVERCHAN_SENDKEY: badKey });
+    expect(v.ok).toBe(false);
+    expect(v.error).toBeTruthy();
+    expect(v.error).not.toContain(badKey);
+
+    const r = await serverChanChannel.send(
+      { title: 'T', content: 'C' },
+      { SERVERCHAN_SENDKEY: badKey }
+    );
+    expect(r.success).toBe(false);
+    expect(r.error).toBeTruthy();
+    expect(r.error).not.toContain(badKey);
+    expect(r.error).not.toContain('sctapi.ftqq.com');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(['sctpabc', 'sctp-123', 'sctp123'])('非法 sctp SendKey (%s)：显式报错、不回退 sctapi 且不泄露密钥', async (badKey) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    const v = serverChanChannel.validateConfig({ SERVERCHAN_SENDKEY: badKey });
+    expect(v.ok).toBe(false);
+    expect(v.error).not.toContain(badKey);
+
+    const r = await serverChanChannel.send(
+      { title: 'T', content: 'C' },
+      { SERVERCHAN_SENDKEY: badKey }
+    );
+    expect(r.success).toBe(false);
+    expect(r.error).not.toContain(badKey);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('空白 SendKey → 失败且不发起请求', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    expect(serverChanChannel.validateConfig({ SERVERCHAN_SENDKEY: '   ' }).ok).toBe(false);
+    const r = await serverChanChannel.send({ title: 'T', content: 'C' }, { SERVERCHAN_SENDKEY: '   ' });
+    expect(r.success).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('上游响应或网络异常回显 SendKey/URL 时脱敏且日志不泄露密钥', async () => {
+    const sendkey = 'scx-12345-AbCdEfGhIjKlMnOpQrStUvWx';
+    const endpoint = `https://12345.max.ft07.com/${sendkey}.send`;
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse({ code: 40001, message: `bad key ${sendkey} at ${endpoint}`, sendkey }, { status: 400 })
+    );
+    await dispatch(
+      { title: '测试', content: '正文' },
+      { ENABLED_NOTIFIERS: ['serverchan'], SERVERCHAN_SENDKEY: sendkey },
+      { env, subId: 'scx-sub' }
+    );
+    const logs = await query(env, { subId: 'scx-sub' });
+    expect(logs).toHaveLength(1);
+    expect(logs[0].status).toBe('failed');
+    expect(JSON.stringify(logs)).not.toContain(sendkey);
+    expect(JSON.stringify(logs)).not.toContain(endpoint);
+
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error(`fetch failed for ${endpoint}`));
+    const netRes = await serverChanChannel.send(
+      { title: '测试', content: '正文' },
+      { SERVERCHAN_SENDKEY: sendkey }
+    );
+    expect(netRes.success).toBe(false);
+    expect(netRes.error).not.toContain(sendkey);
+    expect(netRes.error).not.toContain(endpoint);
   });
 });
