@@ -95,10 +95,15 @@ export function normalizeRule(raw) {
     ? r.type
     : 'before_expiry';
   const unit = r.unit === 'hours' ? 'hours' : 'days';
-  const value = Number.isFinite(r.value) && r.value >= 0 ? Math.floor(r.value) : 0;
+  const rawVal = r.value === '' || r.value === null || r.value === undefined ? NaN : Number(r.value);
+  const value = type === 'on_expiry' ? 0 : Number.isFinite(rawVal) && rawVal >= 0 ? Math.floor(rawVal) : 0;
+  const rawInterval =
+    r.repeatInterval === '' || r.repeatInterval === null || r.repeatInterval === undefined
+      ? NaN
+      : Number(r.repeatInterval);
   const repeatInterval =
-    type === 'after_expiry' && Number.isFinite(r.repeatInterval) && r.repeatInterval > 0
-      ? Math.floor(r.repeatInterval)
+    type === 'after_expiry' && Number.isFinite(rawInterval) && rawInterval > 0
+      ? Math.floor(rawInterval)
       : null;
   const repeatUntil = ['renewed', 'acknowledged', 'never'].includes(r.repeatUntil)
     ? r.repeatUntil
@@ -116,6 +121,27 @@ export function normalizeRule(raw) {
 }
 
 /**
+ * 读取订阅提醒规则原始状态：
+ * - key 不存在（旧版迁移前订阅）返回 null，调用方可回退 legacyFieldToRule；
+ * - key 存在但为空数组 []（用户主动清空/静音所有规则）返回 []。
+ *
+ * @param {{ SUBSCRIPTIONS_KV: KVNamespace }} env
+ * @param {string} subId
+ * @returns {Promise<ReminderRule[] | null>}
+ */
+export async function listForSubscriptionRaw(env, subId) {
+  const raw = await env.SUBSCRIPTIONS_KV.get(KEY_PREFIX + subId);
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.map(normalizeRule);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 读取一个订阅的所有提醒规则。
  *
  * @param {{ SUBSCRIPTIONS_KV: KVNamespace }} env
@@ -123,15 +149,8 @@ export function normalizeRule(raw) {
  * @returns {Promise<ReminderRule[]>}
  */
 export async function listForSubscription(env, subId) {
-  const raw = await env.SUBSCRIPTIONS_KV.get(KEY_PREFIX + subId);
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map(normalizeRule);
-  } catch {
-    return [];
-  }
+  const list = await listForSubscriptionRaw(env, subId);
+  return list || [];
 }
 
 /**
@@ -219,7 +238,8 @@ export function deriveLegacyFromRules(rules) {
 
   const befores = list.filter((r) => r.type === 'before_expiry');
   if (befores.length > 0) {
-    const sorted = [...befores].sort((a, b) => Number(b.value) - Number(a.value));
+    const toHours = (r) => Number(r.value) * (r.unit === 'hours' ? 1 : 24);
+    const sorted = [...befores].sort((a, b) => toHours(b) - toHours(a));
     const top = sorted[0];
     const unit = top.unit === 'hours' ? 'hour' : 'day';
     return { unit, value: Number.isFinite(top.value) ? top.value : 7 };
@@ -245,16 +265,22 @@ export function formatRulesSummary(rules) {
 
   /** @type {string[]} */
   const parts = [];
-  const beforeDays = list
-    .filter((r) => r.type === 'before_expiry' && r.unit !== 'hours')
-    .map((r) => r.value)
-    .filter((v) => Number.isFinite(v))
-    .sort((a, b) => b - a);
-  const beforeHours = list
-    .filter((r) => r.type === 'before_expiry' && r.unit === 'hours')
-    .map((r) => r.value)
-    .filter((v) => Number.isFinite(v))
-    .sort((a, b) => b - a);
+  const beforeDays = Array.from(
+    new Set(
+      list
+        .filter((r) => r.type === 'before_expiry' && r.unit !== 'hours')
+        .map((r) => r.value)
+        .filter((v) => Number.isFinite(v) && v > 0)
+    )
+  ).sort((a, b) => b - a);
+  const beforeHours = Array.from(
+    new Set(
+      list
+        .filter((r) => r.type === 'before_expiry' && r.unit === 'hours')
+        .map((r) => r.value)
+        .filter((v) => Number.isFinite(v) && v > 0)
+    )
+  ).sort((a, b) => b - a);
 
   if (beforeDays.length > 0) {
     parts.push(`提前 ${beforeDays.join('/')} 天`);

@@ -10,14 +10,23 @@
  * - NTFY_TOPIC   主题名（必填）
  * - NTFY_TOKEN   可选 Bearer Token（受保护主题）
  */
-import { ok, fail, errorMessage, stripMarkdown } from './channel.js';
+import {
+  ok,
+  fail,
+  errorMessage,
+  stripMarkdown,
+  encodeRfc2047,
+  fetchWithTimeout,
+  redactSecrets
+} from './channel.js';
 
 /** @type {import('./channel.js').Channel} */
 export const ntfyChannel = {
   name: 'ntfy',
 
   validateConfig(config) {
-    if (!config.NTFY_TOPIC || !String(config.NTFY_TOPIC).trim()) {
+    const topic = config && config.NTFY_TOPIC ? String(config.NTFY_TOPIC).trim().replace(/^\/+/, '') : '';
+    if (!topic) {
       return { ok: false, error: '缺少 NTFY_TOPIC' };
     }
     return { ok: true };
@@ -27,13 +36,15 @@ export const ntfyChannel = {
     const v = ntfyChannel.validateConfig(config);
     if (!v.ok) return fail('ntfy', v.error || '配置无效');
 
-    const server = String(config.NTFY_SERVER || 'https://ntfy.sh').replace(/\/+$/, '');
+    const rawServer = config.NTFY_SERVER ? String(config.NTFY_SERVER).trim() : '';
+    const server = (rawServer || 'https://ntfy.sh').replace(/\/+$/, '');
     const topic = String(config.NTFY_TOPIC).trim().replace(/^\/+/, '');
     const url = `${server}/${encodeURIComponent(topic)}`;
 
     /** @type {Record<string, string>} */
     const headers = {
-      Title: payload.title || '订阅提醒',
+      // HTTP 头必须为 ByteString；含中文/Emoji 时按 ntfy 支持的 RFC 2047 UTF-8 Base64 编码
+      Title: encodeRfc2047(payload.title || '订阅提醒'),
       'Content-Type': 'text/plain; charset=utf-8'
     };
     const token = config.NTFY_TOKEN ? String(config.NTFY_TOKEN).trim() : '';
@@ -46,7 +57,7 @@ export const ntfyChannel = {
     const body = stripMarkdown(payload.content || '') || (payload.title || '通知');
 
     try {
-      const r = await fetch(url, {
+      const r = await fetchWithTimeout(url, {
         method: 'POST',
         headers,
         body
@@ -59,7 +70,7 @@ export const ntfyChannel = {
       const raw = await r.json().catch(() => ({}));
       return ok('ntfy', raw);
     } catch (err) {
-      return fail('ntfy', errorMessage(err));
+      return fail('ntfy', redactSecrets(errorMessage(err), config));
     }
   },
 

@@ -329,4 +329,74 @@ describe('调度器 - 写入日志', () => {
     expect(notifyLogs[0].channel).toBe('telegram');
     expect(notifyLogs[0].status).toBe('success');
   });
+
+  it('显式保存空提醒规则 [] 保持静音，不回退触发 legacy 提醒', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-24T00:00:00.000Z'));
+    await setConfig({
+      JWT_SECRET: 's',
+      TIMEZONE: 'Asia/Shanghai',
+      NOTIFICATION_HOURS: [],
+      ENABLED_NOTIFIERS: ['telegram'],
+      TG_BOT_TOKEN: 'B',
+      TG_CHAT_ID: 'C'
+    });
+    await subRepo.save(env, {
+      id: 's-muted',
+      name: 'Muted',
+      isActive: true,
+      autoRenew: false,
+      expiryDate: '2026-05-25T03:00:00.000Z',
+      reminderUnit: 'day',
+      reminderValue: 1
+    });
+    await remindersRepo.replaceForSubscription(env, 's-muted', []);
+
+    const fetchSpy = mockTelegramOk();
+    const log = await checkExpiringSubscriptions(env);
+    expect(log.matchedCount).toBe(0);
+    expect(log.sentCount).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('autoRenew 写入币种，且非法 periodValue=0 不会无限续订', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-24T00:00:00.000Z'));
+    await setConfig({
+      JWT_SECRET: 's',
+      TIMEZONE: 'Asia/Shanghai',
+      NOTIFICATION_HOURS: [],
+      ENABLED_NOTIFIERS: []
+    });
+    await subRepo.save(env, {
+      id: 's-bad-period',
+      name: 'BadPeriod',
+      isActive: true,
+      autoRenew: true,
+      expiryDate: '2026-04-01T00:00:00.000Z',
+      periodValue: 0,
+      periodUnit: 'month',
+      currency: 'USD',
+      paymentHistory: []
+    });
+    await subRepo.save(env, {
+      id: 's-usd-renew',
+      name: 'UsdRenew',
+      isActive: true,
+      autoRenew: true,
+      expiryDate: '2026-05-01T00:00:00.000Z',
+      periodValue: 1,
+      periodUnit: 'month',
+      amount: 9.99,
+      currency: 'USD',
+      paymentHistory: []
+    });
+
+    const log = await checkExpiringSubscriptions(env);
+    expect(log.autoRenewedCount).toBe(1);
+    const bad = await subRepo.getById(env, 's-bad-period');
+    expect(bad.expiryDate).toBe('2026-04-01T00:00:00.000Z');
+    const usd = await subRepo.getById(env, 's-usd-renew');
+    expect(usd.paymentHistory[0].currency).toBe('USD');
+  });
 });

@@ -207,21 +207,7 @@ export function getDaysBetween(from, to, timezone = 'UTC') {
 export function getTimezoneMidnightTimestamp(date, timezone = 'UTC') {
   const tz = safeTimezone(timezone);
   const { year, month, day } = getTimezoneDateParts(date, tz);
-  // 通过反推：tz 下 (year,month,day) 0:00 对应的 UTC 时刻
-  // 算法：构造一个临时 UTC 时刻 t0 = Date.UTC(y,m-1,d), 求它在 tz 下的偏移分钟数 offsetMin,
-  //      则 tz 下零点的 UTC ms = t0 - offsetMin*60_000
-  const t0 = Date.UTC(year, month - 1, day, 0, 0, 0);
-  const probeParts = getTimezoneDateParts(new Date(t0), tz);
-  const probeAsUtc = Date.UTC(
-    probeParts.year,
-    probeParts.month - 1,
-    probeParts.day,
-    probeParts.hour,
-    probeParts.minute,
-    probeParts.second
-  );
-  const offsetMs = probeAsUtc - t0;
-  return t0 - offsetMs;
+  return getTimestampForTimezoneParts({ year, month, day, hour: 0, minute: 0, second: 0 }, tz);
 }
 
 /**
@@ -286,17 +272,33 @@ export function getTimestampForTimezoneParts(parts, timezone = 'UTC') {
   }
 
   const t0 = probe.getTime();
-  const probeParts = getTimezoneDateParts(probe, tz);
-  const probeAsUtc = Date.UTC(
-    probeParts.year,
-    probeParts.month - 1,
-    probeParts.day,
-    probeParts.hour,
-    probeParts.minute,
-    probeParts.second
-  );
-  const offsetMs = probeAsUtc - t0;
-  return t0 - offsetMs;
+  /** @param {number} candidateMs */
+  const computeOffsetMs = (candidateMs) => {
+    const p = getTimezoneDateParts(new Date(candidateMs), tz);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - candidateMs;
+  };
+  /** @param {TimezoneDateParts} p */
+  const exactMatch = (p) =>
+    p.year === year &&
+    p.month === month &&
+    p.day === day &&
+    p.hour === hour &&
+    p.minute === minute &&
+    p.second === second;
+
+  // 两遍反推修正夏令时切换日偏移变化（如悉尼/奥克兰 UTC+10/+11 切换日午夜）
+  let candidate = t0 - computeOffsetMs(t0);
+  const p1 = getTimezoneDateParts(new Date(candidate), tz);
+  if (!exactMatch(p1)) {
+    const candidate2 = t0 - computeOffsetMs(candidate);
+    const p2 = getTimezoneDateParts(new Date(candidate2), tz);
+    // 仅当第二遍精确命中，或仍处于目标日期当天时采用；
+    // 若为午夜不存在的 DST 跳变日（00:00->01:00），保留落在目标日 01:00 的 candidate
+    if (exactMatch(p2) || (p2.year === year && p2.month === month && p2.day === day)) {
+      candidate = candidate2;
+    }
+  }
+  return candidate;
 }
 
 /**
@@ -368,7 +370,8 @@ export function getTodayDateStringInTimezone(timezone = 'UTC', now) {
  */
 export function addCalendarPeriodInTimezone(value, amount, unit, timezone = 'UTC', options = {}) {
   const d = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(d.getTime())) return new Date(Number.NaN);
+  const delta = Number(amount);
+  if (Number.isNaN(d.getTime()) || !Number.isFinite(delta)) return new Date(Number.NaN);
 
   const parts = getTimezoneDateParts(d, timezone);
   let year = parts.year;
@@ -377,13 +380,13 @@ export function addCalendarPeriodInTimezone(value, amount, unit, timezone = 'UTC
 
   if (unit === 'day') {
     const temp = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
-    temp.setUTCDate(temp.getUTCDate() + amount);
+    temp.setUTCDate(temp.getUTCDate() + delta);
     year = temp.getUTCFullYear();
     month = temp.getUTCMonth() + 1;
     day = temp.getUTCDate();
   } else if (unit === 'month') {
     // 先移到目标月，再用 day=0 取月末，或保留原日（JS overflow 行为）
-    const targetMonthIndex = month - 1 + amount;
+    const targetMonthIndex = month - 1 + delta;
     if (options && options.endOfMonth) {
       // 目标月最后一天：下月的第 0 天
       const last = new Date(Date.UTC(year, targetMonthIndex + 1, 0));
@@ -401,12 +404,12 @@ export function addCalendarPeriodInTimezone(value, amount, unit, timezone = 'UTC
   } else if (unit === 'year') {
     if (options && options.endOfMonth && month === 2 && day >= 28) {
       // 年末月场景少见；仍按年推进后取该月最后一天
-      const last = new Date(Date.UTC(year + amount, month, 0));
+      const last = new Date(Date.UTC(year + delta, month, 0));
       year = last.getUTCFullYear();
       month = last.getUTCMonth() + 1;
       day = last.getUTCDate();
     } else {
-      const temp = new Date(Date.UTC(year + amount, month - 1, day, 0, 0, 0));
+      const temp = new Date(Date.UTC(year + delta, month - 1, day, 0, 0, 0));
       year = temp.getUTCFullYear();
       month = temp.getUTCMonth() + 1;
       day = temp.getUTCDate();

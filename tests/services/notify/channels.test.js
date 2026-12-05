@@ -439,3 +439,106 @@ describe('wpushChannel', () => {
     expect(r.success).toBe(false);
   });
 });
+
+describe('渠道边界加固与脱敏回归测试', () => {
+  it('ntfyChannel 中文标题采用 RFC 2047 编码，构造 Headers 不抛 ByteString TypeError', async () => {
+    let capturedHeaders = null;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      capturedHeaders = new Headers(init.headers);
+      return jsonResponse({ id: '1' });
+    });
+    const r = await ntfyChannel.send(
+      { title: '订阅到期/续费提醒', content: '中文正文' },
+      { NTFY_SERVER: 'https://ntfy.sh', NTFY_TOPIC: 'my-topic' }
+    );
+    expect(r.success).toBe(true);
+    expect(capturedHeaders.get('Title')).toMatch(/^=\?UTF-8\?B\?.+\?=$/);
+  });
+
+  it('ntfyChannel 仅斜杠的 topic 被拒绝', async () => {
+    const r = await ntfyChannel.send({ title: 't', content: 'c' }, { NTFY_TOPIC: '///' });
+    expect(r.success).toBe(false);
+  });
+
+  it('webhookChannel GET/HEAD 不携带 body 且大小写覆盖 Content-Type', async () => {
+    const captured = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      captured(init);
+      return new Response('ok', { status: 200 });
+    });
+
+    const rGet = await webhookChannel.send(
+      { title: 'T', content: 'C' },
+      { WEBHOOK_URL: 'https://x.example/hook', WEBHOOK_METHOD: 'GET' }
+    );
+    expect(rGet.success).toBe(true);
+    expect(captured.mock.calls[0][0].method).toBe('GET');
+    expect(captured.mock.calls[0][0].body).toBeUndefined();
+
+    const rPost = await webhookChannel.send(
+      { title: 'T', content: 'C' },
+      {
+        WEBHOOK_URL: 'https://x.example/hook',
+        WEBHOOK_METHOD: 'POST',
+        WEBHOOK_HEADERS: JSON.stringify({ 'content-type': 'text/plain' })
+      }
+    );
+    expect(rPost.success).toBe(true);
+    const headers = captured.mock.calls[1][0].headers;
+    expect(headers['content-type']).toBe('text/plain');
+    expect(headers['Content-Type']).toBeUndefined();
+  });
+
+  it('barkChannel 错误信息不泄露 URL/密码，且支持反向代理子路径 + device_key', async () => {
+    const captured = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      captured(url);
+      return jsonResponse({ code: 400, message: 'bad' }, { status: 400 });
+    });
+
+    const r = await barkChannel.send(
+      { title: 'T', content: 'C' },
+      { BARK_SERVER: 'https://user:supersecret@my-bark.example/bark', BARK_DEVICE_KEY: 'DEVKEY999' }
+    );
+    expect(r.success).toBe(false);
+    expect(captured.mock.calls[0][0]).toBe('https://my-bark.example/bark/push');
+    expect(r.error).not.toContain('supersecret');
+    expect(r.error).not.toContain('my-bark.example');
+  });
+
+  it('gotifyChannel 使用 X-Gotify-Key 请求头而非 URL query string', async () => {
+    const captured = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      captured(url, init);
+      return jsonResponse({ id: 1 });
+    });
+    const r = await gotifyChannel.send(
+      { title: 'T', content: 'C' },
+      { GOTIFY_SERVER_URL: 'https://gotify.example/message', GOTIFY_APP_TOKEN: 'APPSECRET123' }
+    );
+    expect(r.success).toBe(true);
+    expect(captured.mock.calls[0][0]).toBe('https://gotify.example/message');
+    expect(captured.mock.calls[0][0]).not.toContain('APPSECRET123');
+    expect(captured.mock.calls[0][1].headers['X-Gotify-Key']).toBe('APPSECRET123');
+  });
+
+  it('dispatch 去重重复渠道名并对日志中的错误与 raw 进行密钥脱敏', async () => {
+    const token = 'SUPER_SECRET_BOT_TOKEN_XYZ';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ ok: false, description: `invalid token ${token}` }, { status: 401 })
+    );
+    const res = await dispatch(
+      { title: 'T', content: 'C' },
+      {
+        ENABLED_NOTIFIERS: ['telegram', 'telegram'],
+        TG_BOT_TOKEN: token,
+        TG_CHAT_ID: '123'
+      },
+      { env, subId: 'redact-sub' }
+    );
+    expect(res.attempted).toBe(1);
+    const logs = await query(env, { subId: 'redact-sub' });
+    expect(logs).toHaveLength(1);
+    expect(JSON.stringify(logs)).not.toContain(token);
+  });
+});

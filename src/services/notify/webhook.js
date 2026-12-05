@@ -4,7 +4,7 @@
  *
  * 支持自定义请求方法、Header、消息模板（{{title}} / {{content}} / {{tags}} 等）。
  */
-import { ok, fail, errorMessage } from './channel.js';
+import { ok, fail, errorMessage, fetchWithTimeout, redactSecrets } from './channel.js';
 import { formatLocalDate } from '../../core/time.js';
 
 /**
@@ -77,7 +77,16 @@ export const webhookChannel = {
   name: 'webhook',
 
   validateConfig(config) {
-    if (!config.WEBHOOK_URL) return { ok: false, error: '缺少 WEBHOOK_URL' };
+    const url = config && config.WEBHOOK_URL ? String(config.WEBHOOK_URL).trim() : '';
+    if (!url) return { ok: false, error: '缺少 WEBHOOK_URL' };
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return { ok: false, error: 'WEBHOOK_URL 必须以 http:// 或 https:// 开头' };
+      }
+    } catch {
+      return { ok: false, error: 'WEBHOOK_URL 不是合法 URL' };
+    }
     return { ok: true };
   },
 
@@ -85,11 +94,23 @@ export const webhookChannel = {
     const v = webhookChannel.validateConfig(config);
     if (!v.ok) return fail('webhook', v.error || '配置无效');
 
-    let headers = { 'Content-Type': 'application/json' };
+    const method = String(config.WEBHOOK_METHOD || 'POST').trim().toUpperCase() || 'POST';
+    const isBodylessMethod = method === 'GET' || method === 'HEAD';
+
+    /** @type {Record<string, string>} */
+    const headers = isBodylessMethod ? {} : { 'Content-Type': 'application/json' };
     if (config.WEBHOOK_HEADERS) {
       try {
         const customHeaders = JSON.parse(config.WEBHOOK_HEADERS);
-        headers = { ...headers, ...customHeaders };
+        if (customHeaders && typeof customHeaders === 'object' && !Array.isArray(customHeaders)) {
+          for (const [k, val] of Object.entries(customHeaders)) {
+            // 大小写不敏感覆盖 Content-Type，避免重复头
+            if (k.toLowerCase() === 'content-type') {
+              delete headers['Content-Type'];
+            }
+            headers[k] = String(val);
+          }
+        }
       } catch {
         console.warn('[Webhook] 自定义请求头格式错误，使用默认请求头');
       }
@@ -109,16 +130,19 @@ export const webhookChannel = {
       requestBody = { ...data };
     }
 
+    const targetUrl = String(config.WEBHOOK_URL).trim();
+    /** @type {RequestInit} */
+    const init = { method, headers };
+    if (!isBodylessMethod) {
+      init.body = JSON.stringify(requestBody);
+    }
+
     try {
-      const r = await fetch(config.WEBHOOK_URL, {
-        method: config.WEBHOOK_METHOD || 'POST',
-        headers,
-        body: JSON.stringify(requestBody)
-      });
+      const r = await fetchWithTimeout(targetUrl, init);
       const text = await r.text().catch(() => '');
       return r.ok ? ok('webhook', text) : fail('webhook', `HTTP ${r.status}`, text);
     } catch (err) {
-      return fail('webhook', errorMessage(err));
+      return fail('webhook', redactSecrets(errorMessage(err), config));
     }
   },
 

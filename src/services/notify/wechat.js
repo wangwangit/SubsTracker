@@ -4,14 +4,23 @@
  *
  * 支持 text / markdown 两种消息格式，可配置 @所有人 / @手机号。
  */
-import { ok, fail, errorMessage, stripMarkdown } from './channel.js';
+import { ok, fail, errorMessage, stripMarkdown, fetchWithTimeout, redactSecrets } from './channel.js';
 
 /** @type {import('./channel.js').Channel} */
 export const wecomChannel = {
   name: 'wechatbot',
 
   validateConfig(config) {
-    if (!config.WECHATBOT_WEBHOOK) return { ok: false, error: '缺少 WECHATBOT_WEBHOOK' };
+    const raw = config && config.WECHATBOT_WEBHOOK ? String(config.WECHATBOT_WEBHOOK).trim() : '';
+    if (!raw) return { ok: false, error: '缺少 WECHATBOT_WEBHOOK' };
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return { ok: false, error: 'WECHATBOT_WEBHOOK 必须为 http 或 https 地址' };
+      }
+    } catch {
+      return { ok: false, error: 'WECHATBOT_WEBHOOK URL 格式无效' };
+    }
     return { ok: true };
   },
 
@@ -19,6 +28,7 @@ export const wecomChannel = {
     const v = wecomChannel.validateConfig(config);
     if (!v.ok) return fail('wechatbot', v.error || '配置无效');
 
+    const webhookUrl = String(config.WECHATBOT_WEBHOOK).trim();
     const msgType = config.WECHATBOT_MSG_TYPE || 'text';
     let messageData;
 
@@ -30,11 +40,12 @@ export const wecomChannel = {
       messageData = { msgtype: 'text', text: { content: textContent } };
     }
 
-    if (config.WECHATBOT_AT_ALL === 'true' && msgType === 'text') {
+    const atAll = config.WECHATBOT_AT_ALL === true || config.WECHATBOT_AT_ALL === 'true';
+    if (atAll && msgType === 'text') {
       messageData.text.mentioned_list = ['@all'];
     } else if (config.WECHATBOT_AT_MOBILES) {
       const mobiles = String(config.WECHATBOT_AT_MOBILES)
-        .split(',')
+        .split(/[,，\s]+/)
         .map((m) => m.trim())
         .filter(Boolean);
       if (mobiles.length > 0 && msgType === 'text') {
@@ -43,13 +54,13 @@ export const wecomChannel = {
     }
 
     try {
-      const r = await fetch(config.WECHATBOT_WEBHOOK, {
+      const r = await fetchWithTimeout(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(messageData)
       });
       const text = await r.text();
-      if (!r.ok) return fail('wechatbot', `HTTP ${r.status}`, text);
+      if (!r.ok) return fail('wechatbot', `HTTP ${r.status ?? '?'}`, text);
 
       let result;
       try {
@@ -61,7 +72,7 @@ export const wecomChannel = {
         ? ok('wechatbot', result)
         : fail('wechatbot', `企业微信返回 errcode=${result.errcode} ${result.errmsg || ''}`, result);
     } catch (err) {
-      return fail('wechatbot', errorMessage(err));
+      return fail('wechatbot', redactSecrets(errorMessage(err), config));
     }
   },
 

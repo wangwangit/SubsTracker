@@ -21,6 +21,7 @@ import { pushplusChannel } from './pushplus.js';
 import { ntfyChannel } from './ntfy.js';
 import { wpushChannel } from './wpush.js';
 import { writeLog } from '../../data/notification-logs.repo.js';
+import { redactSecrets, sanitizeRawForLog } from './channel.js';
 
 /** 名字到渠道实例的映射；新增渠道在此注册即可 */
 export const ALL_CHANNELS = {
@@ -61,7 +62,9 @@ export const ALL_CHANNELS = {
  * }>}
  */
 export async function dispatch(payload, config, options = {}) {
-  const enabled = Array.isArray(config.ENABLED_NOTIFIERS) ? config.ENABLED_NOTIFIERS : [];
+  const enabled = Array.isArray(config.ENABLED_NOTIFIERS)
+    ? [...new Set(config.ENABLED_NOTIFIERS)]
+    : [];
   const prefix = options.logPrefix || '[notify]';
 
   const channels = enabled
@@ -85,13 +88,17 @@ export async function dispatch(payload, config, options = {}) {
 
   /** @type {import('./channel.js').ChannelResult[]} */
   const results = settled.map((r, idx) => {
-    if (r.status === 'fulfilled') {
-      return /** @type {any} */ (r.value);
-    }
+    const rawResult = r.status === 'fulfilled'
+      ? /** @type {any} */ (r.value)
+      : {
+          success: false,
+          channel: channels[idx].name,
+          error: r.reason && r.reason.message ? r.reason.message : String(r.reason)
+        };
     return {
-      success: false,
-      channel: channels[idx].name,
-      error: r.reason && r.reason.message ? r.reason.message : String(r.reason)
+      ...rawResult,
+      error: rawResult.error ? redactSecrets(rawResult.error, config) : rawResult.error,
+      raw: sanitizeRawForLog(rawResult.raw, config)
     };
   });
 
@@ -99,6 +106,9 @@ export async function dispatch(payload, config, options = {}) {
   const channelResults = {};
   let successCount = 0;
   let failedCount = 0;
+  /** @type {Array<Promise<any>>} */
+  const logWrites = [];
+
   for (const r of results) {
     channelResults[r.channel] = r.success;
     if (r.success) {
@@ -109,10 +119,10 @@ export async function dispatch(payload, config, options = {}) {
       console.log(`${prefix} ${r.channel} 发送失败: ${r.error}`);
     }
 
-    // 写通知日志（带 env 时）
+    // 写通知日志（带 env 时并发落库）
     if (options.env && options.subId) {
-      try {
-        await writeLog(options.env, {
+      logWrites.push(
+        writeLog(options.env, {
           subId: options.subId,
           ruleId: options.ruleId || null,
           channel: r.channel,
@@ -121,11 +131,14 @@ export async function dispatch(payload, config, options = {}) {
           content: payload.content,
           error: r.error,
           raw: r.raw
-        });
-      } catch (err) {
-        console.warn(`${prefix} 写通知日志失败:`, err);
-      }
+        }).catch((err) => {
+          console.warn(`${prefix} 写通知日志失败:`, err);
+        })
+      );
     }
+  }
+  if (logWrites.length > 0) {
+    await Promise.allSettled(logWrites);
   }
 
   return {
@@ -154,12 +167,17 @@ export async function testChannel(channelName, config) {
     };
   }
   try {
-    return await ch.test(config);
+    const r = await ch.test(config);
+    return {
+      ...r,
+      error: r.error ? redactSecrets(r.error, config) : r.error,
+      raw: sanitizeRawForLog(r.raw, config)
+    };
   } catch (err) {
     return {
       success: false,
       channel: channelName,
-      error: err && err.message ? err.message : String(err)
+      error: redactSecrets(err && err.message ? err.message : String(err), config)
     };
   }
 }

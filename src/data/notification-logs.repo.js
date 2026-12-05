@@ -74,10 +74,8 @@ export function ymdhUtc(date) {
  */
 export async function writeLog(env, entry) {
   const ts = entry.timestamp ? new Date(entry.timestamp) : new Date();
-  // 增加随机后缀避免同小时同 sub/rule/channel 多次发送相互覆盖
-  const rand = Math.floor(ts.getTime() % 100000)
-    .toString(36)
-    .padStart(4, '0');
+  // 使用随机 UUID 片段避免同毫秒并发写入相互覆盖
+  const rand = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
   const ruleId = entry.ruleId || 'none';
   const key = `${PREFIX}${ymdhUtc(ts)}:${entry.subId}:${ruleId}:${entry.channel}:${rand}`;
 
@@ -133,26 +131,54 @@ export async function query(env, filter = {}) {
   // 按 key 字典序倒序 = 时间倒序（因为 ymdh 在前缀后）
   all.sort((a, b) => b.localeCompare(a));
 
-  const sinceTs = filter.since ? new Date(filter.since).getTime() : 0;
-  const untilTs = filter.until ? new Date(filter.until).getTime() : Number.POSITIVE_INFINITY;
+  const rawSince = filter.since ? new Date(filter.since).getTime() : NaN;
+  const rawUntil = filter.until ? new Date(filter.until).getTime() : NaN;
+  const sinceTs = Number.isFinite(rawSince) ? rawSince : 0;
+  const untilTs = Number.isFinite(rawUntil) ? rawUntil : Number.POSITIVE_INFINITY;
+  const sinceYmdh = Number.isFinite(rawSince) ? ymdhUtc(rawSince) : null;
+  const untilYmdh = Number.isFinite(rawUntil) ? ymdhUtc(rawUntil) : null;
 
+  // 在读取 KV 值前按 key 结构预过滤，显著降低 KV.get 次数
+  // key 形如：notify_log:{ymdh}:{subId}:{ruleId(可能含冒号)}:{channel}:{rand}
+  const filteredKeys = all.filter((key) => {
+    const parts = key.split(':');
+    if (parts.length < 6) return true;
+    const keyYmdh = parts[1];
+    const keySubId = parts[2];
+    const keyChannel = parts[parts.length - 2];
+    if (sinceYmdh && keyYmdh < sinceYmdh) return false;
+    if (untilYmdh && keyYmdh > untilYmdh) return false;
+    if (filter.channel && keyChannel !== filter.channel) return false;
+    if (filter.subId && !filter.subId.includes(':') && keySubId !== filter.subId) return false;
+    return true;
+  });
+
+  // 按批并行读取 KV，兼顾延迟与请求上限
+  const BATCH_SIZE = 20;
   const out = [];
-  for (const key of all) {
-    if (out.length >= limit) break;
-    const raw = await env.SUBSCRIPTIONS_KV.get(key);
-    if (!raw) continue;
-    try {
-      const obj = JSON.parse(raw);
-      if (filter.subId && obj.subId !== filter.subId) continue;
-      if (filter.channel && obj.channel !== filter.channel) continue;
-      if (filter.status && obj.status !== filter.status) continue;
-      const tsMs = new Date(obj.timestamp).getTime();
-      if (tsMs < sinceTs || tsMs > untilTs) continue;
-      out.push({ key, ...obj });
-    } catch {
-      /* skip */
+  for (let i = 0; i < filteredKeys.length && out.length < limit; i += BATCH_SIZE) {
+    const batch = filteredKeys.slice(i, i + BATCH_SIZE);
+    const raws = await Promise.all(batch.map((k) => env.SUBSCRIPTIONS_KV.get(k)));
+    for (let j = 0; j < batch.length; j++) {
+      if (out.length >= limit) break;
+      const raw = raws[j];
+      if (!raw) continue;
+      try {
+        const obj = JSON.parse(raw);
+        if (filter.subId && obj.subId !== filter.subId) continue;
+        if (filter.channel && obj.channel !== filter.channel) continue;
+        if (filter.status && obj.status !== filter.status) continue;
+        const tsMs = new Date(obj.timestamp).getTime();
+        if (Number.isFinite(tsMs) && (tsMs < sinceTs || tsMs > untilTs)) continue;
+        out.push({ key: batch[j], ...obj });
+      } catch {
+        /* skip */
+      }
     }
   }
+
+  // 同小时内因随机后缀导致 key 序不严格等于时间序，按实际 timestamp 倒序排列
+  out.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
   return out;
 }

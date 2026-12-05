@@ -5,7 +5,28 @@
  * 接口：MarkdownV2 + 失败时降级纯文本兜底。
  * 关键修复（#81）：订阅名含 `_*` 等特殊字符时不再炸。
  */
-import { escapeMarkdownV2, ok, fail, errorMessage } from './channel.js';
+import { escapeMarkdownV2, ok, fail, errorMessage, fetchWithTimeout, redactSecrets } from './channel.js';
+
+/**
+ * 安全解析 Telegram HTTP 响应（兼容非 JSON 错误页与最小测试桩）。
+ * @param {any} r
+ * @returns {Promise<any>}
+ */
+async function readJsonSafe(r) {
+  if (typeof r.text === 'function') {
+    const text = await r.text();
+    if (!text) return {};
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { _rawText: text.slice(0, 300) };
+    }
+  }
+  if (typeof r.json === 'function') {
+    return await r.json().catch(() => ({}));
+  }
+  return {};
+}
 
 /** @type {import('./channel.js').Channel} */
 /**
@@ -28,7 +49,7 @@ function resolveTopicId(config) {
 function buildSendBody(config, text, parseMode) {
   /** @type {Record<string, any>} */
   const body = {
-    chat_id: config.TG_CHAT_ID,
+    chat_id: String(config.TG_CHAT_ID).trim(),
     text
   };
   if (parseMode) body.parse_mode = parseMode;
@@ -41,8 +62,12 @@ export const telegramChannel = {
   name: 'telegram',
 
   validateConfig(config) {
-    if (!config.TG_BOT_TOKEN) return { ok: false, error: '缺少 TG_BOT_TOKEN' };
-    if (!config.TG_CHAT_ID) return { ok: false, error: '缺少 TG_CHAT_ID' };
+    if (!config.TG_BOT_TOKEN || !String(config.TG_BOT_TOKEN).trim()) {
+      return { ok: false, error: '缺少 TG_BOT_TOKEN' };
+    }
+    if (!config.TG_CHAT_ID || !String(config.TG_CHAT_ID).trim()) {
+      return { ok: false, error: '缺少 TG_CHAT_ID' };
+    }
     return { ok: true };
   },
 
@@ -50,38 +75,50 @@ export const telegramChannel = {
     const v = telegramChannel.validateConfig(config);
     if (!v.ok) return fail('telegram', v.error || '配置无效');
 
-    const url = `https://api.telegram.org/bot${config.TG_BOT_TOKEN}/sendMessage`;
-    const fullText = payload.title
-      ? `*${payload.title}*\n\n${payload.content}`
-      : String(payload.content || '');
-    const escaped = escapeMarkdownV2(fullText);
+    const botToken = String(config.TG_BOT_TOKEN).trim();
+    const url = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
+    const titleStr = payload.title ? String(payload.title) : '';
+    const contentStr = String(payload.content || '');
+    const fullText = titleStr ? `${titleStr}\n\n${contentStr}` : contentStr;
+    // 标题与正文分别做 MarkdownV2 转义，保留标题加粗语法 *title*
+    const escaped = titleStr
+      ? `*${escapeMarkdownV2(titleStr)}*\n\n${escapeMarkdownV2(contentStr)}`
+      : escapeMarkdownV2(contentStr);
 
     try {
-      const r = await fetch(url, {
+      const r = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(buildSendBody(config, escaped, 'MarkdownV2'))
       });
-      const result = await r.json();
+      const result = await readJsonSafe(r);
 
-      if (result.ok) return ok('telegram', result);
+      if (r.ok && result && result.ok) return ok('telegram', result);
 
       // 兜底：MarkdownV2 仍解析失败时降级纯文本
-      if (result.description && /parse entities/i.test(result.description)) {
-        const r2 = await fetch(url, {
+      if (result && result.description && /parse entities/i.test(result.description)) {
+        const r2 = await fetchWithTimeout(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(buildSendBody(config, fullText))
         });
-        const result2 = await r2.json();
-        return result2.ok
+        const result2 = await readJsonSafe(r2);
+        return r2.ok && result2 && result2.ok
           ? ok('telegram', result2)
-          : fail('telegram', `Telegram 拒绝: ${result2.description || '未知'}`, result2);
+          : fail(
+              'telegram',
+              `Telegram 拒绝: ${result2?.description || `HTTP ${r2.status ?? '?'}`}`,
+              result2
+            );
       }
 
-      return fail('telegram', `Telegram 拒绝: ${result.description || '未知'}`, result);
+      return fail(
+        'telegram',
+        `Telegram 拒绝: ${result?.description || `HTTP ${r.status ?? '?'}`}`,
+        result
+      );
     } catch (err) {
-      return fail('telegram', errorMessage(err));
+      return fail('telegram', redactSecrets(errorMessage(err), config));
     }
   },
 

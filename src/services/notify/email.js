@@ -2,7 +2,7 @@
 /**
  * 邮件通知渠道（Resend API）
  */
-import { ok, fail, errorMessage, stripMarkdown } from './channel.js';
+import { ok, fail, errorMessage, stripMarkdown, fetchWithTimeout, redactSecrets } from './channel.js';
 import { formatLocalDate } from '../../core/time.js';
 
 /**
@@ -12,7 +12,11 @@ import { formatLocalDate } from '../../core/time.js';
  * @param {string} timezone
  */
 function buildHtml(title, content, timezone) {
-  const safe = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] || c));
+  const safe = (s) =>
+    String(s).replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c)
+    );
   const ts = formatLocalDate(new Date(), timezone || 'UTC', 'datetime');
   return `<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${safe(title)}</title>
@@ -42,9 +46,15 @@ export const emailChannel = {
   name: 'email',
 
   validateConfig(config) {
-    if (!config.RESEND_API_KEY) return { ok: false, error: '缺少 RESEND_API_KEY' };
-    if (!config.EMAIL_FROM) return { ok: false, error: '缺少 EMAIL_FROM' };
-    if (!config.EMAIL_TO) return { ok: false, error: '缺少 EMAIL_TO' };
+    if (!config.RESEND_API_KEY || !String(config.RESEND_API_KEY).trim()) {
+      return { ok: false, error: '缺少 RESEND_API_KEY' };
+    }
+    if (!config.EMAIL_FROM || !String(config.EMAIL_FROM).trim()) {
+      return { ok: false, error: '缺少 EMAIL_FROM' };
+    }
+    if (!config.EMAIL_TO || !String(config.EMAIL_TO).trim()) {
+      return { ok: false, error: '缺少 EMAIL_TO' };
+    }
     return { ok: true };
   },
 
@@ -52,20 +62,27 @@ export const emailChannel = {
     const v = emailChannel.validateConfig(config);
     if (!v.ok) return fail('email', v.error || '配置无效');
 
-    const fromEmail = config.EMAIL_FROM_NAME
-      ? `${config.EMAIL_FROM_NAME} <${config.EMAIL_FROM}>`
-      : config.EMAIL_FROM;
+    const apiKey = String(config.RESEND_API_KEY).trim();
+    const emailFrom = String(config.EMAIL_FROM).trim();
+    const fromName = config.EMAIL_FROM_NAME ? String(config.EMAIL_FROM_NAME).trim() : '';
+    const fromEmail = fromName ? `${fromName} <${emailFrom}>` : emailFrom;
+
+    const recipients = String(config.EMAIL_TO)
+      .split(/[,，;；]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (recipients.length === 0) return fail('email', '缺少 EMAIL_TO');
 
     try {
-      const r = await fetch('https://api.resend.com/emails', {
+      const r = await fetchWithTimeout('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${config.RESEND_API_KEY}`,
+          Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           from: fromEmail,
-          to: config.EMAIL_TO,
+          to: recipients.length === 1 ? recipients[0] : recipients,
           subject: payload.title,
           html: buildHtml(payload.title, payload.content, config.TIMEZONE),
           text: stripMarkdown(payload.content)
@@ -74,9 +91,9 @@ export const emailChannel = {
       const result = await r.json().catch(() => ({}));
       return r.ok && result && result.id
         ? ok('email', result)
-        : fail('email', result?.message || `HTTP ${r.status}`, result);
+        : fail('email', result?.message || `HTTP ${r.status ?? '?'}`, result);
     } catch (err) {
-      return fail('email', errorMessage(err));
+      return fail('email', redactSecrets(errorMessage(err), config));
     }
   },
 

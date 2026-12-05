@@ -15,6 +15,7 @@ import {
   getTimezoneOffset
 } from '../core/time.js';
 import * as schedLogs from '../data/scheduler-logs.repo.js';
+import { sanitizeNotificationHours } from './utils.js';
 
 /** 简单 HTML 转义，防止配置中的字符串污染页面 */
 function esc(value) {
@@ -49,9 +50,7 @@ async function handleDebug(request, env) {
     const tz = config.TIMEZONE || 'UTC';
     const now = getNowInTimezone(tz);
 
-    const notificationHours = Array.isArray(config.NOTIFICATION_HOURS)
-      ? config.NOTIFICATION_HOURS.map((h) => String(h).padStart(2, '0'))
-      : [];
+    const notificationHours = sanitizeNotificationHours(config.NOTIFICATION_HOURS);
     const inWindow =
       notificationHours.length === 0 ||
       notificationHours.includes('*') ||
@@ -124,7 +123,7 @@ async function handleDebug(request, env) {
     <h3>提示</h3>
     <p>1. 如果时区诊断中"当前小时"与你预期不符，请检查配置中的 <code>TIMEZONE</code> 是否与你所在地匹配。</p>
     <p>2. 本版本 <code>NOTIFICATION_HOURS</code> <strong>按你配置的时区</strong>解释（不再是 UTC）。例如想让北京时间 8 点收到通知，<code>TIMEZONE=Asia/Shanghai</code> 时填 <code>08</code>。</p>
-    <p>3. 详细发送记录请前往后台"通知历史"页（后续版本提供）。</p>
+    <p>3. 详细发送记录请前往后台 <a href="/admin/notify-logs">通知历史</a> 页面查看。</p>
     <p>4. <a href="/admin">返回管理后台</a></p>
     <p>5. <a href="/debug?export=sched_logs&limit=50">📥 导出最近 50 条调度执行日志（JSON）</a></p>
   </div>
