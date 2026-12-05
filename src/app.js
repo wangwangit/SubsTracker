@@ -30,7 +30,7 @@ import { ensureMigrations } from './data/migrate.js';
 const app = new Hono();
 
 // ─────────────────────────────────────────────────────────────
-// 全局中间件：迁移检查（首次访问透明触发）
+// 全局中间件：迁移检查 + 基础安全响应头
 // ─────────────────────────────────────────────────────────────
 app.use('*', async (c, next) => {
   try {
@@ -39,6 +39,14 @@ app.use('*', async (c, next) => {
     console.error('[app] 迁移失败，回退继续处理请求:', err);
   }
   await next();
+  // 基础安全头（不覆盖 handler 显式设置的值）
+  c.res.headers.set('X-Content-Type-Options', 'nosniff');
+  c.res.headers.set('X-Frame-Options', 'DENY');
+  c.res.headers.set('Referrer-Policy', 'same-origin');
+  const p = c.req.path;
+  if (p.startsWith('/api/') || p === '/debug') {
+    c.res.headers.set('Cache-Control', 'no-store');
+  }
 });
 
 // ─────────────────────────────────────────────────────────────

@@ -180,17 +180,24 @@ export async function deleteById(env, id) {
  */
 export async function replaceAll(env, subs) {
   const oldIds = await listIds(env);
-  await Promise.all(
-    oldIds.map((id) => env.SUBSCRIPTIONS_KV.delete(KEY_PREFIX + id))
-  );
-  if (Array.isArray(subs) && subs.length > 0) {
+  const nextSubs = Array.isArray(subs) ? subs.filter((s) => s && typeof s.id === 'string' && s.id) : [];
+  const nextIds = nextSubs.map((s) => s.id);
+  const nextIdSet = new Set(nextIds);
+
+  // 先写入新数据并更新索引，再清理已移除的旧 key，避免中途失败导致全量丢失
+  if (nextSubs.length > 0) {
     await Promise.all(
-      subs.map((s) =>
+      nextSubs.map((s) =>
         env.SUBSCRIPTIONS_KV.put(KEY_PREFIX + s.id, JSON.stringify(s))
       )
     );
-    await writeIds(env, subs.map((s) => s.id));
-  } else {
-    await writeIds(env, []);
+  }
+  await writeIds(env, nextIds);
+
+  const removedIds = oldIds.filter((id) => !nextIdSet.has(id));
+  if (removedIds.length > 0) {
+    await Promise.all(
+      removedIds.map((id) => env.SUBSCRIPTIONS_KV.delete(KEY_PREFIX + id))
+    );
   }
 }

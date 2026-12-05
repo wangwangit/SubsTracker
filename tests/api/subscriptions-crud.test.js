@@ -266,4 +266,21 @@ describe('订阅 CRUD', () => {
     expect((await off.json()).success).toBe(true);
     expect((await subRepo.getById(env, subscription.id)).isActive).toBe(false);
   });
+
+  it('未识别子路径（如 DELETE /subscriptions/:id/payments 缺 paymentId）返回 404 且不误删订阅', async () => {
+    const cookie = await loginCookie();
+    const create = await app.request('/api/subscriptions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ name: 'KeepMe', expiryDate: '2026-12-01' })
+    }, env);
+    const { subscription } = await create.json();
+
+    const badDel = await app.request(`/api/subscriptions/${subscription.id}/payments`, {
+      method: 'DELETE',
+      headers: { Cookie: cookie }
+    }, env);
+    expect(badDel.status).toBe(404);
+    expect(await subRepo.getById(env, subscription.id)).not.toBeNull();
+  });
 });

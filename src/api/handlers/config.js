@@ -1,5 +1,8 @@
 import { getConfig, setConfig } from '../../data/config.js';
-import { generateRandomSecret, sanitizeNotificationHours } from '../utils.js';
+import { generateJWT } from '../../core/auth.js';
+import { isValidTimezone } from '../../core/time.js';
+import { buildAuthCookie } from './auth.js';
+import { generateRandomSecret, parseJsonObject, sanitizeNotificationHours } from '../utils.js';
 
 // 这些字段可能包含 token/密钥，绝不下发到浏览器
 const SECRET_FIELDS = [
@@ -24,7 +27,10 @@ function isConfiguredSecret(value) {
 
 function buildSafeConfig(config) {
   const { JWT_SECRET, ADMIN_PASSWORD, ...safeConfig } = config;
-  const response = { ...safeConfig };
+  const response = {
+    ...safeConfig,
+    IS_DEFAULT_PASSWORD: ADMIN_PASSWORD === 'password'
+  };
 
   // 对每个敏感字段：返回空字符串 + 一个 *_CONFIGURED 标记
   SECRET_FIELDS.forEach((key) => {
@@ -64,6 +70,22 @@ function mergeSecretField(existingConfig, newConfig, key, clearSecretFields = []
   return trimmed;
 }
 
+function pickString(incoming, existing, key, fallback = '') {
+  if (incoming[key] === undefined) {
+    return existing[key] !== undefined ? existing[key] : fallback;
+  }
+  if (incoming[key] === null) return fallback;
+  return String(incoming[key]).trim();
+}
+
+function pickRawString(incoming, existing, key, fallback = '') {
+  if (incoming[key] === undefined) {
+    return existing[key] !== undefined ? existing[key] : fallback;
+  }
+  if (incoming[key] === null) return fallback;
+  return String(incoming[key]);
+}
+
 async function handleGetConfig(env) {
   const config = await getConfig(env);
   return new Response(
@@ -74,86 +96,148 @@ async function handleGetConfig(env) {
 
 async function handleUpdateConfig(request, env) {
   try {
+    const parsed = await parseJsonObject(request);
+    if (!parsed.ok) {
+      return new Response(
+        JSON.stringify({ success: false, message: '请求体不是合法 JSON 对象' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     const config = await getConfig(env);
-    const newConfig = await request.json();
-    const clearSecretFields = normalizeClearSecretFields(newConfig?.CLEAR_SECRET_FIELDS);
+    const newConfig = parsed.data;
+    const clearSecretFields = normalizeClearSecretFields(newConfig.CLEAR_SECRET_FIELDS);
+
+    // 校验时区
+    let nextTimezone = config.TIMEZONE || 'UTC';
+    if (newConfig.TIMEZONE !== undefined) {
+      const candidateTz = typeof newConfig.TIMEZONE === 'string' ? newConfig.TIMEZONE.trim() : '';
+      if (!candidateTz || !isValidTimezone(candidateTz)) {
+        return new Response(
+          JSON.stringify({ success: false, message: '无效的时区设置: ' + candidateTz }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      nextTimezone = candidateTz;
+    }
+
+    // 校验管理员用户名
+    let nextUsername = config.ADMIN_USERNAME;
+    if (newConfig.ADMIN_USERNAME !== undefined) {
+      const candidateUser = typeof newConfig.ADMIN_USERNAME === 'string' ? newConfig.ADMIN_USERNAME.trim() : '';
+      if (candidateUser) {
+        nextUsername = candidateUser;
+      }
+    }
+
+    // 校验支付历史条数上限（空串/null 不误重置为 10）
+    let paymentHistoryLimit = config.PAYMENT_HISTORY_LIMIT || 100;
+    if (newConfig.PAYMENT_HISTORY_LIMIT !== undefined && newConfig.PAYMENT_HISTORY_LIMIT !== '' && newConfig.PAYMENT_HISTORY_LIMIT !== null) {
+      const rawLimit = Number(newConfig.PAYMENT_HISTORY_LIMIT);
+      if (Number.isFinite(rawLimit)) {
+        paymentHistoryLimit = Math.min(1000, Math.max(10, Math.floor(rawLimit)));
+      }
+    }
+
+    const barkServerRaw = pickString(newConfig, config, 'BARK_SERVER', 'https://api.day.app');
+    const ntfyServerRaw = pickString(newConfig, config, 'NTFY_SERVER', 'https://ntfy.sh');
 
     const updatedConfig = {
       ...config,
-      ADMIN_USERNAME: newConfig.ADMIN_USERNAME || config.ADMIN_USERNAME,
-      THEME_MODE: newConfig.THEME_MODE || 'system',
+      ADMIN_USERNAME: nextUsername,
+      THEME_MODE: pickString(newConfig, config, 'THEME_MODE', 'system') || 'system',
 
       TG_BOT_TOKEN: mergeSecretField(config, newConfig, 'TG_BOT_TOKEN', clearSecretFields),
-      TG_CHAT_ID: newConfig.TG_CHAT_ID || '',
-      TG_TOPIC_ID: (newConfig.TG_TOPIC_ID != null ? String(newConfig.TG_TOPIC_ID) : '').trim(),
+      TG_CHAT_ID: pickString(newConfig, config, 'TG_CHAT_ID', ''),
+      TG_TOPIC_ID: pickString(newConfig, config, 'TG_TOPIC_ID', ''),
 
       NOTIFYX_API_KEY: mergeSecretField(config, newConfig, 'NOTIFYX_API_KEY', clearSecretFields),
 
       WEBHOOK_URL: mergeSecretField(config, newConfig, 'WEBHOOK_URL', clearSecretFields),
-      WEBHOOK_METHOD: newConfig.WEBHOOK_METHOD || 'POST',
+      WEBHOOK_METHOD: (pickString(newConfig, config, 'WEBHOOK_METHOD', 'POST') || 'POST').toUpperCase(),
       WEBHOOK_HEADERS: mergeSecretField(config, newConfig, 'WEBHOOK_HEADERS', clearSecretFields),
-      WEBHOOK_TEMPLATE: newConfig.WEBHOOK_TEMPLATE || '',
+      WEBHOOK_TEMPLATE: pickRawString(newConfig, config, 'WEBHOOK_TEMPLATE', ''),
 
-      SHOW_LUNAR: newConfig.SHOW_LUNAR === true,
+      SHOW_LUNAR: newConfig.SHOW_LUNAR !== undefined ? newConfig.SHOW_LUNAR === true : config.SHOW_LUNAR === true,
 
       WECHATBOT_WEBHOOK: mergeSecretField(config, newConfig, 'WECHATBOT_WEBHOOK', clearSecretFields),
-      WECHATBOT_MSG_TYPE: newConfig.WECHATBOT_MSG_TYPE || 'text',
-      WECHATBOT_AT_MOBILES: newConfig.WECHATBOT_AT_MOBILES || '',
-      WECHATBOT_AT_ALL: newConfig.WECHATBOT_AT_ALL || 'false',
+      WECHATBOT_MSG_TYPE: pickString(newConfig, config, 'WECHATBOT_MSG_TYPE', 'text') || 'text',
+      WECHATBOT_AT_MOBILES: pickString(newConfig, config, 'WECHATBOT_AT_MOBILES', ''),
+      WECHATBOT_AT_ALL: newConfig.WECHATBOT_AT_ALL !== undefined
+        ? String(newConfig.WECHATBOT_AT_ALL === true || newConfig.WECHATBOT_AT_ALL === 'true')
+        : (config.WECHATBOT_AT_ALL || 'false'),
 
       RESEND_API_KEY: mergeSecretField(config, newConfig, 'RESEND_API_KEY', clearSecretFields),
-      EMAIL_FROM: newConfig.EMAIL_FROM || '',
-      EMAIL_FROM_NAME: newConfig.EMAIL_FROM_NAME || '',
-      EMAIL_TO: newConfig.EMAIL_TO || '',
+      EMAIL_FROM: pickString(newConfig, config, 'EMAIL_FROM', ''),
+      EMAIL_FROM_NAME: pickString(newConfig, config, 'EMAIL_FROM_NAME', ''),
+      EMAIL_TO: pickString(newConfig, config, 'EMAIL_TO', ''),
 
       BARK_DEVICE_KEY: mergeSecretField(config, newConfig, 'BARK_DEVICE_KEY', clearSecretFields),
-      BARK_SERVER: newConfig.BARK_SERVER || 'https://api.day.app',
-      BARK_IS_ARCHIVE: newConfig.BARK_IS_ARCHIVE || 'false',
+      BARK_SERVER: barkServerRaw || 'https://api.day.app',
+      BARK_IS_ARCHIVE: newConfig.BARK_IS_ARCHIVE !== undefined
+        ? String(newConfig.BARK_IS_ARCHIVE === true || newConfig.BARK_IS_ARCHIVE === 'true')
+        : (config.BARK_IS_ARCHIVE || 'false'),
 
-      GOTIFY_SERVER_URL: (newConfig.GOTIFY_SERVER_URL || '').trim(),
+      GOTIFY_SERVER_URL: pickString(newConfig, config, 'GOTIFY_SERVER_URL', ''),
       GOTIFY_APP_TOKEN: mergeSecretField(config, newConfig, 'GOTIFY_APP_TOKEN', clearSecretFields),
 
       SERVERCHAN_SENDKEY: mergeSecretField(config, newConfig, 'SERVERCHAN_SENDKEY', clearSecretFields),
 
       PUSHPLUS_TOKEN: mergeSecretField(config, newConfig, 'PUSHPLUS_TOKEN', clearSecretFields),
-      PUSHPLUS_TOPIC: (newConfig.PUSHPLUS_TOPIC || '').trim(),
-      PUSHPLUS_CHANNEL: (newConfig.PUSHPLUS_CHANNEL || '').trim(),
+      PUSHPLUS_TOPIC: pickString(newConfig, config, 'PUSHPLUS_TOPIC', ''),
+      PUSHPLUS_CHANNEL: pickString(newConfig, config, 'PUSHPLUS_CHANNEL', ''),
 
-      NTFY_SERVER: (newConfig.NTFY_SERVER || 'https://ntfy.sh').trim() || 'https://ntfy.sh',
-      NTFY_TOPIC: (newConfig.NTFY_TOPIC || '').trim(),
+      NTFY_SERVER: ntfyServerRaw || 'https://ntfy.sh',
+      NTFY_TOPIC: pickString(newConfig, config, 'NTFY_TOPIC', ''),
       NTFY_TOKEN: mergeSecretField(config, newConfig, 'NTFY_TOKEN', clearSecretFields),
 
       WPUSH_APIKEY: mergeSecretField(config, newConfig, 'WPUSH_APIKEY', clearSecretFields),
-      WPUSH_CHANNEL: (newConfig.WPUSH_CHANNEL || '').trim(),
-      WPUSH_TOPIC_CODE: (newConfig.WPUSH_TOPIC_CODE || '').trim(),
+      WPUSH_CHANNEL: pickString(newConfig, config, 'WPUSH_CHANNEL', ''),
+      WPUSH_TOPIC_CODE: pickString(newConfig, config, 'WPUSH_TOPIC_CODE', ''),
 
-      ENABLED_NOTIFIERS: newConfig.ENABLED_NOTIFIERS || ['notifyx'],
-      TIMEZONE: newConfig.TIMEZONE || config.TIMEZONE || 'UTC',
+      ENABLED_NOTIFIERS: Array.isArray(newConfig.ENABLED_NOTIFIERS)
+        ? [...new Set(newConfig.ENABLED_NOTIFIERS.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()))]
+        : (config.ENABLED_NOTIFIERS || ['notifyx']),
+      TIMEZONE: nextTimezone,
 
       THIRD_PARTY_API_TOKEN: mergeSecretField(config, newConfig, 'THIRD_PARTY_API_TOKEN', clearSecretFields),
 
-      DEBUG_LOGS: newConfig.DEBUG_LOGS === true,
-      PAYMENT_HISTORY_LIMIT: Number.isFinite(Number(newConfig.PAYMENT_HISTORY_LIMIT))
-        ? Math.min(1000, Math.max(10, Math.floor(Number(newConfig.PAYMENT_HISTORY_LIMIT))))
-        : (config.PAYMENT_HISTORY_LIMIT || 100)
+      DEBUG_LOGS: newConfig.DEBUG_LOGS !== undefined ? newConfig.DEBUG_LOGS === true : config.DEBUG_LOGS === true,
+      PAYMENT_HISTORY_LIMIT: paymentHistoryLimit
     };
 
-    updatedConfig.NOTIFICATION_HOURS = sanitizeNotificationHours(newConfig.NOTIFICATION_HOURS);
-
-    if (newConfig.ADMIN_PASSWORD) {
-      updatedConfig.ADMIN_PASSWORD = newConfig.ADMIN_PASSWORD;
+    if (newConfig.NOTIFICATION_HOURS !== undefined) {
+      updatedConfig.NOTIFICATION_HOURS = sanitizeNotificationHours(newConfig.NOTIFICATION_HOURS);
+    } else if (!Array.isArray(updatedConfig.NOTIFICATION_HOURS)) {
+      updatedConfig.NOTIFICATION_HOURS = [];
     }
 
-    if (!updatedConfig.JWT_SECRET || updatedConfig.JWT_SECRET === 'your-secret-key') {
+    let credentialsChanged = nextUsername !== config.ADMIN_USERNAME;
+    if (typeof newConfig.ADMIN_PASSWORD === 'string' && newConfig.ADMIN_PASSWORD.trim().length > 0) {
+      const nextPassword = newConfig.ADMIN_PASSWORD.trim();
+      if (nextPassword !== config.ADMIN_PASSWORD) {
+        updatedConfig.ADMIN_PASSWORD = nextPassword;
+        credentialsChanged = true;
+      }
+    }
+
+    if (!updatedConfig.JWT_SECRET || updatedConfig.JWT_SECRET === 'your-secret-key' || credentialsChanged) {
       updatedConfig.JWT_SECRET = generateRandomSecret();
       console.log('[安全] 生成新的JWT密钥');
     }
 
     await setConfig(env, updatedConfig);
 
+    const headers = { 'Content-Type': 'application/json' };
+    if (credentialsChanged) {
+      // 修改用户名或密码后轮换 JWT_SECRET，同时为当前会话签发新 Cookie，既作废旧会话又不踢出本人
+      const freshToken = await generateJWT(updatedConfig.ADMIN_USERNAME, updatedConfig.JWT_SECRET);
+      headers['Set-Cookie'] = buildAuthCookie(freshToken);
+    }
+
     return new Response(
       JSON.stringify({ success: true }),
-      { headers: { 'Content-Type': 'application/json' } }
+      { headers }
     );
   } catch (error) {
     console.error('配置保存错误:', error);

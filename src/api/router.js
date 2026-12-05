@@ -22,14 +22,14 @@ async function handleApiRequest(request, env) {
     return handleLogout();
   }
 
-  // 第三方通知 API 使用独立 token 鉴权，必须在 JWT 门禁之前放行
-  if (path.startsWith('/notify/')) {
+  // 第三方通知 API 使用独立 token 鉴权，必须在 JWT 门禁之前放行（支持 /notify 与 /notify/:token）
+  if (path === '/notify' || path.startsWith('/notify/')) {
     const thirdPartyResponse = await handleThirdPartyNotify(request, env, config, url);
     if (thirdPartyResponse) return thirdPartyResponse;
   }
 
-  const { user } = await getUserFromRequest(request, env);
-  if (!user && path !== '/login') {
+  const { user } = await getUserFromRequest(request, env, config);
+  if (!user) {
     return new Response(
       JSON.stringify({ success: false, message: '未授权访问' }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
@@ -59,15 +59,12 @@ async function handleApiRequest(request, env) {
     return handleImportBackup(request, env);
   }
 
-  // 新增路由：提醒规则 / 通知日志 / 调度日志（提醒规则 / 通知日志 / 调度日志）
+  // 新增路由：提醒规则 / 通知日志 / 调度日志
   const extraResponse = await handleExtraRoutes(request, env, path);
   if (extraResponse) return extraResponse;
 
   const subscriptionResponse = await handleSubscriptions(request, env, path);
   if (subscriptionResponse) return subscriptionResponse;
-
-  const thirdPartyResponse = await handleThirdPartyNotify(request, env, config, url);
-  if (thirdPartyResponse) return thirdPartyResponse;
 
   return new Response(
     JSON.stringify({ success: false, message: '未找到请求的资源' }),

@@ -136,6 +136,26 @@ describe('JWT 单元', () => {
     const tampered = parts[0] + '.' + fakePayload + '.' + parts[2];
     expect(await verifyJWT(tampered, 'sec')).toBeNull();
   });
+  it('支持中文用户名生成与验证 JWT', async () => {
+    const token = await generateJWT('管理员小明', 'sec');
+    const payload = await verifyJWT(token, 'sec');
+    expect(payload).toBeTruthy();
+    expect(payload.username).toBe('管理员小明');
+  });
+
+  it('缺少 exp 的 token 验证失败', async () => {
+    const token = await generateJWT('admin', 'sec');
+    const parts = token.split('.');
+    expect(parts).toHaveLength(3);
+    // 手工拼接无 exp 载荷（即使签名一致也会被拒；此处用真实签名验证）
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode('sec'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const payloadB64 = btoa(JSON.stringify({ username: 'admin' }));
+    const input = `${parts[0]}.${payloadB64}`;
+    const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(input));
+    const sigHex = Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    expect(await verifyJWT(`${input}.${sigHex}`, 'sec')).toBeNull();
+  });
 });
 
 describe('受保护路由鉴权', () => {
@@ -151,5 +171,18 @@ describe('受保护路由鉴权', () => {
       env
     );
     expect(res.status).toBe(401);
+  });
+
+  it('无空格紧凑 Cookie（a=1;token=...）可正常鉴权', async () => {
+    await seedAdmin();
+    const token = await generateJWT('admin', 'test-secret-key');
+    const res = await app.request(
+      '/api/config',
+      { headers: { Cookie: `foo=bar;token=${token}` } },
+      env
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('X-Frame-Options')).toBe('DENY');
   });
 });

@@ -10,7 +10,9 @@
  * - JWT_SECRET 永不导出、导入时也不覆盖（避免会话被意外作废；换环境请重新登录）
  * - 订阅 + reminder_rules 一并导出，保证多规则提醒可无损迁移
  */
-import { getConfig, setConfig } from '../../data/config.js';
+import { DEFAULT_CONFIG, getConfig, setConfig } from '../../data/config.js';
+import { isValidTimezone } from '../../core/time.js';
+import { sanitizeNotificationHours } from '../utils.js';
 import * as subRepo from '../../data/subscriptions.repo.js';
 import * as remindersRepo from '../../data/reminders.repo.js';
 import { getCategories } from '../../data/categories.js';
@@ -42,16 +44,29 @@ function json(data, status = 200) {
 function buildExportConfig(config, includeSecrets) {
   /** @type {Record<string, any>} */
   const out = { ...config };
-  delete out.JWT_SECRET;
+  // JWT_SECRET 与 ADMIN_PASSWORD 永不导出（恢复端也不会覆盖）
+  for (const field of NEVER_EXPORT_FIELDS) {
+    delete out[field];
+  }
 
   if (!includeSecrets) {
-    delete out.ADMIN_PASSWORD;
     for (const key of SECRET_FIELDS) {
       if (key in out) out[key] = '';
     }
-  } else {
-    // 即使含密钥，也不导出 JWT_SECRET
-    delete out.JWT_SECRET;
+    // 剥离 BARK_SERVER 中可能内嵌的 Basic Auth 凭证或自定义路径 key
+    if (typeof out.BARK_SERVER === 'string' && out.BARK_SERVER.trim()) {
+      try {
+        const parsed = new URL(out.BARK_SERVER.trim());
+        if (parsed.username || parsed.password || (parsed.pathname && parsed.pathname !== '/')) {
+          parsed.username = '';
+          parsed.password = '';
+          parsed.pathname = '/';
+          out.BARK_SERVER = parsed.origin;
+        }
+      } catch {
+        out.BARK_SERVER = '';
+      }
+    }
   }
 
   return out;
@@ -135,7 +150,7 @@ function validateSubscriptionEntry(sub, index) {
   if (!sub || typeof sub !== 'object') {
     return `subscriptions[${index}] 不是对象`;
   }
-  if (typeof sub.id !== 'string' || !sub.id.trim()) {
+  if (typeof sub.id !== 'string' || !sub.id.trim() || /[/\\\s]/.test(sub.id)) {
     return `subscriptions[${index}] 缺少有效 id`;
   }
   if (typeof sub.name !== 'string' || !sub.name.trim()) {
@@ -160,9 +175,14 @@ function validateBackup(raw) {
   if (!Array.isArray(raw.subscriptions)) {
     return { ok: false, message: '备份缺少 subscriptions 数组' };
   }
+  const seenIds = new Set();
   for (let i = 0; i < raw.subscriptions.length; i++) {
     const err = validateSubscriptionEntry(raw.subscriptions[i], i);
     if (err) return { ok: false, message: err };
+    if (seenIds.has(raw.subscriptions[i].id)) {
+      return { ok: false, message: `subscriptions[${i}] 存在重复 id: ${raw.subscriptions[i].id}` };
+    }
+    seenIds.add(raw.subscriptions[i].id);
   }
   if (raw.reminderRules != null && typeof raw.reminderRules !== 'object') {
     return { ok: false, message: 'reminderRules 必须是对象' };
@@ -170,8 +190,10 @@ function validateBackup(raw) {
   return { ok: true, backup: raw };
 }
 
+const ALLOWED_CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
+
 /**
- * 合并配置：默认不覆盖密钥空值；includeSecrets 时才写入非空密钥
+ * 合并配置：仅接受已知配置白名单；默认不覆盖密钥空值；includeSecrets 时才写入非空密钥
  *
  * @param {any} current
  * @param {any} incoming
@@ -184,13 +206,32 @@ function mergeConfig(current, incoming, includeSecrets) {
   const next = { ...current };
 
   for (const [key, value] of Object.entries(incoming)) {
-    if (NEVER_EXPORT_FIELDS.includes(key) || key === 'JWT_SECRET') continue;
+    if (NEVER_EXPORT_FIELDS.includes(key) || !ALLOWED_CONFIG_KEYS.has(key)) continue;
 
-    if (SECRET_FIELDS.includes(key) || key === 'ADMIN_PASSWORD') {
+    if (SECRET_FIELDS.includes(key)) {
       if (!includeSecrets) continue;
       if (typeof value === 'string' && value.trim() !== '') {
         next[key] = value;
       }
+      continue;
+    }
+
+    if (key === 'ADMIN_USERNAME') {
+      if (typeof value === 'string' && value.trim()) {
+        next.ADMIN_USERNAME = value.trim();
+      }
+      continue;
+    }
+
+    if (key === 'TIMEZONE') {
+      if (typeof value === 'string' && isValidTimezone(value.trim())) {
+        next.TIMEZONE = value.trim();
+      }
+      continue;
+    }
+
+    if (key === 'NOTIFICATION_HOURS') {
+      next.NOTIFICATION_HOURS = sanitizeNotificationHours(value);
       continue;
     }
 
@@ -199,8 +240,9 @@ function mergeConfig(current, incoming, includeSecrets) {
     }
   }
 
-  // 始终保留现有 JWT
+  // 始终保留现有会话密钥与管理员密码
   next.JWT_SECRET = current.JWT_SECRET;
+  next.ADMIN_PASSWORD = current.ADMIN_PASSWORD;
   return next;
 }
 
@@ -242,48 +284,64 @@ export async function handleImportBackup(request, env) {
     const rulesMap =
       backup.reminderRules && typeof backup.reminderRules === 'object' ? backup.reminderRules : {};
 
-    let importedSubs = 0;
     let importedRules = 0;
+    /** @type {Array<{ subId: string, rules: any[] }>} */
+    const rulesToWrite = [];
+
+    // 先在内存中规范化提醒规则并同步 legacy 提醒字段，避免逐条回写引发大量 KV 子请求
+    const subsToWrite = incomingSubs.map((sub) => {
+      const { reminderRules: inlineRules, reminderRulesSummary: _rs, ...rest } = sub;
+      let rules = Array.isArray(rulesMap[sub.id]) ? rulesMap[sub.id] : null;
+      if (!rules && Array.isArray(inlineRules)) rules = inlineRules;
+      if (rules !== null) {
+        const normalized = rules.map((r) => remindersRepo.normalizeRule(r));
+        rulesToWrite.push({ subId: sub.id, rules: normalized });
+        importedRules += normalized.length;
+        const legacy = remindersRepo.deriveLegacyFromRules(normalized);
+        return {
+          ...rest,
+          reminderUnit: legacy.unit,
+          reminderValue: legacy.value,
+          reminderDays: legacy.unit === 'day' ? legacy.value : undefined,
+          reminderHours: legacy.unit === 'hour' ? legacy.value : undefined
+        };
+      }
+      return rest;
+    });
+
+    const oldIdsBeforeReplace = mode === 'replace' ? await subRepo.listIds(env) : [];
+    const incomingIdSet = new Set(subsToWrite.map((s) => s.id));
 
     if (mode === 'replace') {
-      const existing = await subRepo.listAll(env);
-      for (const sub of existing) {
-        if (sub && sub.id) {
-          await remindersRepo.clearForSubscription(env, sub.id);
-        }
-      }
-      await subRepo.replaceAll(env, incomingSubs);
-      importedSubs = incomingSubs.length;
+      await subRepo.replaceAll(env, subsToWrite);
     } else {
-      for (const sub of incomingSubs) {
-        await subRepo.save(env, sub);
-        importedSubs++;
-      }
+      await subRepo.saveMany(env, subsToWrite);
     }
+    const importedSubs = subsToWrite.length;
 
-    for (const sub of incomingSubs) {
-      let rules = Array.isArray(rulesMap[sub.id]) ? rulesMap[sub.id] : null;
-      if (!rules && Array.isArray(sub.reminderRules)) rules = sub.reminderRules;
-      if (rules && rules.length > 0) {
-        const normalized = rules.map((r) => remindersRepo.normalizeRule(r));
-        await remindersRepo.replaceForSubscription(env, sub.id, normalized);
-        importedRules += normalized.length;
-        try {
-          const { syncLegacyReminderFields } = await import('../../data/subscriptions.js');
-          await syncLegacyReminderFields(env, sub.id, normalized);
-        } catch {
-          /* ignore */
-        }
-      }
+    await Promise.all(
+      rulesToWrite.map(({ subId, rules }) => remindersRepo.replaceForSubscription(env, subId, rules))
+    );
+
+    // 覆盖模式在写入新数据完成后，再清理已被移除的旧订阅提醒规则
+    if (mode === 'replace') {
+      const removedIds = oldIdsBeforeReplace.filter((id) => !incomingIdSet.has(id));
+      await Promise.all(removedIds.map((id) => remindersRepo.clearForSubscription(env, id)));
     }
 
     // 分类
+    let importedCategories = 0;
     if (Array.isArray(backup.categories)) {
-      const cats = backup.categories
-        .filter((c) => typeof c === 'string' && c.trim())
-        .map((c) => c.trim());
+      const cats = [
+        ...new Set(
+          backup.categories
+            .filter((c) => typeof c === 'string' && c.trim())
+            .map((c) => c.trim())
+        )
+      ];
+      importedCategories = cats.length;
       if (mode === 'replace') {
-        await putKVJson(env, 'categories', [...new Set(cats)].sort());
+        await putKVJson(env, 'categories', cats.sort());
       } else {
         const existing = await getCategories(env);
         const set = new Set([...existing, ...cats]);
@@ -304,7 +362,7 @@ export async function handleImportBackup(request, env) {
       stats: {
         subscriptions: importedSubs,
         reminderRules: importedRules,
-        categories: Array.isArray(backup.categories) ? backup.categories.length : 0,
+        categories: importedCategories,
         configRestored: !!backup.config,
         secretsApplied: includeSecrets
       }
