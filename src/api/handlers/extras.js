@@ -75,7 +75,11 @@ export async function handleExtraRoutes(request, env, path) {
     const { getSubscription } = await import('../../data/subscriptions.js');
     const sub = await getSubscription(subId, env);
     if (!sub) return json({ success: false, message: '订阅不存在' }, 404);
-    const rules = await remindersRepo.listForSubscription(env, subId);
+    if (!sub.isActive) {
+      return json({ success: true, nextReminder: null, allUpcoming: [] });
+    }
+    const rawRules = await remindersRepo.listForSubscriptionRaw(env, subId);
+    const rules = rawRules !== null ? rawRules : [remindersRepo.legacyFieldToRule(sub)];
     const nowIso = new Date().toISOString();
     const times = rules
       .map((r) => ({ ruleId: r.id, type: r.type, value: r.value, unit: r.unit, nextFireTime: getNextFireTime(r, sub.expiryDate, nowIso) }))
@@ -108,8 +112,8 @@ export async function handleExtraRoutes(request, env, path) {
       let body;
       try { body = await request.json(); } catch { return json({ success: false, message: '请求体不是合法 JSON' }, 400); }
       const name = body && body.name;
-      if (!name || !name.trim()) return json({ success: false, message: '分类名不能为空' }, 400);
-      await addCategory(env, name);
+      if (typeof name !== 'string' || !name.trim()) return json({ success: false, message: '分类名不能为空' }, 400);
+      await addCategory(env, name.trim());
       return json({ success: true });
     }
   }
@@ -159,8 +163,10 @@ async function handleReminderRoute(request, env, method, subId, ruleId) {
     } catch {
       return json({ success: false, message: '请求体不是合法 JSON' }, 400);
     }
-    const rules = Array.isArray(body && body.rules) ? body.rules : [];
-    await remindersRepo.replaceForSubscription(env, subId, rules);
+    if (!body || !Array.isArray(body.rules)) {
+      return json({ success: false, message: '请求体必须包含 rules 数组' }, 400);
+    }
+    await remindersRepo.replaceForSubscription(env, subId, body.rules);
     const saved = await remindersRepo.listForSubscription(env, subId);
     await syncLegacyAfterRulesChange(env, subId, saved);
     return json({ success: true, rules: saved });

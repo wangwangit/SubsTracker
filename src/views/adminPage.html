@@ -276,13 +276,12 @@
     }
 
     .table-container table {
-      table-layout: fixed;
+      table-layout: auto;
       width: 100%;
     }
 
     /* 防止表格内容溢出 */
     .table-container td {
-      overflow: hidden;
       word-wrap: break-word;
     }
 
@@ -302,7 +301,7 @@
       flex-wrap: wrap;
       gap: 0.35rem;
       align-items: center;
-      min-width: 10rem;
+      min-width: 11rem;
     }
     .action-buttons-wrapper button {
       flex: 0 0 auto;
@@ -333,6 +332,7 @@
     }
     @media (min-width: 768px) {
       .table-container { overflow-x: auto; }
+      .responsive-table { min-width: 960px; }
       .responsive-table td[data-label="操作"] { min-width: 16rem; }
     }
 
@@ -378,7 +378,7 @@
   <nav class="bg-white shadow-md relative z-50">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between h-16">
-        <div class="flex items-center shrink-0">
+        <div class="flex items-center flex-shrink-0">
           <div class="flex items-center">
             <i class="fas fa-calendar-check text-indigo-600 text-2xl mr-2"></i>
             <span class="font-bold text-xl text-gray-800">订阅管理系统</span>
@@ -418,7 +418,7 @@
         <a href="/admin/dashboard" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
           <i class="fas fa-chart-line w-6 text-center mr-2"></i>仪表盘
         </a>
-        <a href="/admin" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
+        <a href="/admin" class="block px-3 py-3 rounded-md text-base font-medium text-indigo-600 bg-indigo-50">
           <i class="fas fa-list w-6 text-center mr-2"></i>订阅列表
         </a>
         <a href="/admin/notify-logs" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
@@ -442,7 +442,7 @@
       </div>
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 w-full">
         <div class="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:flex-1 lg:max-w-2xl">
-          <div class="relative flex-1 min-w-[200px] lg:max-w-md">
+          <div class="relative flex-1 lg:max-w-md" style="min-width: 200px;">
             <input type="text" id="searchKeyword" placeholder="搜索名称、类型或备注..." class="w-full pl-10 pr-8 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm">
             <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
               <i class="fas fa-search"></i>
@@ -476,10 +476,10 @@
         </div>
         <div class="flex items-center space-x-3 lg:space-x-4">
         <label class="lunar-toggle">
-          <input type="checkbox" id="listShowLunar" class="form-checkbox h-4 w-4 text-indigo-600 shrink-0">
+          <input type="checkbox" id="listShowLunar" class="form-checkbox h-4 w-4 text-indigo-600 flex-shrink-0">
           <span class="text-gray-700">显示农历</span>
         </label>
-        <button id="addSubscriptionBtn" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium flex items-center shrink-0">
+        <button id="addSubscriptionBtn" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium flex items-center flex-shrink-0">
           <i class="fas fa-plus mr-2"></i>添加新订阅
         </button>
       </div>
@@ -563,17 +563,17 @@
               费用设置 <span class="text-gray-400 text-xs ml-1">可选</span>
             </label>
             <div class="flex space-x-2">
-              <div class="w-24 shrink-0"> 
+              <div class="w-24 flex-shrink-0"> 
                 <select id="currency" class="h-10 w-full px-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white text-sm">
                   <option value="CNY" selected>CNY (¥)</option>
-                  <option value="USD">USD ($)</option>   // 美元
-                  <option value="HKD">HKD (HK$)</option> // 港币
-                  <option value="TWD">TWD (NT$)</option> // 新台币
-                  <option value="JPY">JPY (¥)</option>   // 日元
-                  <option value="EUR">EUR (€)</option>   // 欧元
-                  <option value="GBP">GBP (£)</option>   // 英镑
-                  <option value="KRW">KRW (₩)</option>   // 韩元
-                  <option value="TRY">TRY (₺)</option>   // 土耳其里拉
+                  <option value="USD">USD ($)</option>
+                  <option value="HKD">HKD (HK$)</option>
+                  <option value="TWD">TWD (NT$)</option>
+                  <option value="JPY">JPY (JP¥)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="KRW">KRW (₩)</option>
+                  <option value="TRY">TRY (₺)</option>
                 </select>
               </div>
               <div class="relative flex-1">
@@ -641,12 +641,14 @@
                </div>
             </div>
             <div id="startDateLunar" class="lunar-display pl-1"></div>
+            <div class="error-message text-red-500" data-for="startDate"></div>
           </div>
           
           <div>
             <label for="periodValue" class="block text-sm font-medium text-gray-700 mb-1">周期数值 *</label>
-            <input type="number" id="periodValue" min="1" value="1" required
+            <input type="number" id="periodValue" min="1" max="1000" value="1" required
               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+            <div class="error-message text-red-500" data-for="periodValue"></div>
           </div>
           
           <div>
@@ -692,7 +694,7 @@
           </div>
 
           <div class="flex items-start">
-              <button type="button" id="calculateExpiryBtn" class="mt-6 bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-md shadow-sm text-sm font-medium transition-colors flex items-center justify-center h-[42px] whitespace-nowrap">
+              <button type="button" id="calculateExpiryBtn" class="mt-6 bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-md shadow-sm text-sm font-medium transition-colors flex items-center justify-center h-10 whitespace-nowrap">
                 <i class="fas fa-calculator mr-2"></i>自动计算到期日期
               </button>
           </div>
@@ -937,6 +939,7 @@
 
 // 新增修改，农历转公历（简化，适用1900-2100年）
 function lunar2solar(lunar) {
+  if (!lunar || lunar.year < 1900 || lunar.year > 2100) return null;
   for (let y = lunar.year - 1; y <= lunar.year + 1; y++) {
     for (let m = 1; m <= 12; m++) {
       for (let d = 1; d <= 31; d++) {
@@ -960,9 +963,11 @@ function lunar2solar(lunar) {
 
 // 新增修改，农历加周期，前期版本
 function addLunarPeriod(lunar, periodValue, periodUnit) {
+  if (!lunar) return null;
   let { year, month, day, isLeap } = lunar;
   if (periodUnit === 'year') {
     year += periodValue;
+    if (year < 1900 || year > 2100) return null;
     const leap = lunarCalendar.leapMonth(year);
     if (isLeap && leap === month) {
       isLeap = true;
@@ -972,6 +977,7 @@ function addLunarPeriod(lunar, periodValue, periodUnit) {
   } else if (periodUnit === 'month') {
     let totalMonths = (year - 1900) * 12 + (month - 1) + periodValue;
     year = Math.floor(totalMonths / 12) + 1900;
+    if (year < 1900 || year > 2100) return null;
     month = (totalMonths % 12) + 1;
     const leap = lunarCalendar.leapMonth(year);
     if (isLeap && leap === month) {
@@ -981,6 +987,7 @@ function addLunarPeriod(lunar, periodValue, periodUnit) {
     }
   } else if (periodUnit === 'day') {
     const solar = lunar2solar(lunar);
+    if (!solar) return null;
     const date = createLocalCalendarDate({ year: solar.year, month: solar.month, day: solar.day });
     date.setDate(date.getDate() + periodValue);
     return lunarCalendar.solar2lunar(date.getFullYear(), date.getMonth() + 1, date.getDate());
@@ -1049,6 +1056,13 @@ const lunarBiz = {
       }
     }
 
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key); } catch { return null; }
+    }
+    function safeSetStorage(key, value) {
+      try { localStorage.setItem(key, value); } catch { /* ignore */ }
+    }
+
     function toggleLunarDisplay() {
       const showLunar = document.getElementById('showLunar');
       if (!showLunar) {
@@ -1058,8 +1072,13 @@ const lunarBiz = {
       updateLunarDisplay('startDate', 'startDateLunar');
       updateLunarDisplay('expiryDate', 'expiryDateLunar');
 
-      // 保存用户偏好
-      localStorage.setItem('showLunar', showLunar.checked);
+      // 同步列表页农历开关并保存用户偏好
+      safeSetStorage('showLunar', String(showLunar.checked));
+      const listShowLunarEl = document.getElementById('listShowLunar');
+      if (listShowLunarEl && listShowLunarEl.checked !== showLunar.checked) {
+        listShowLunarEl.checked = showLunar.checked;
+        renderSubscriptionTable();
+      }
     }
 
     function loadLunarPreference() {
@@ -1068,20 +1087,27 @@ const lunarBiz = {
         return;
       }
       
-      const saved = localStorage.getItem('showLunar');
+      const saved = safeGetStorage('showLunar');
       if (saved !== null) {
         showLunar.checked = saved === 'true';
       } else {
         showLunar.checked = true; // 默认显示
       }
-      toggleLunarDisplay();
+      updateLunarDisplay('startDate', 'startDateLunar');
+      updateLunarDisplay('expiryDate', 'expiryDateLunar');
     }
 
     function handleListLunarToggle() {
       const listShowLunar = document.getElementById('listShowLunar');
-      // 保存用户偏好
-      localStorage.setItem('showLunar', listShowLunar.checked);
-      // 重新加载订阅列表以应用农历显示设置
+      // 保存用户偏好并同步弹窗内的农历显示复选框
+      safeSetStorage('showLunar', String(listShowLunar.checked));
+      const modalShowLunar = document.getElementById('showLunar');
+      if (modalShowLunar) {
+        modalShowLunar.checked = listShowLunar.checked;
+        updateLunarDisplay('startDate', 'startDateLunar');
+        updateLunarDisplay('expiryDate', 'expiryDateLunar');
+      }
+      // 重新渲染订阅列表以应用农历显示设置
       renderSubscriptionTable();
     }
 
@@ -1147,6 +1173,8 @@ const lunarBiz = {
         if (!isNaN(parsed.getTime()) && parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day) {
           return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         }
+        // 已匹配 YYYY-MM-DD 但日历非法（如 2026-02-31），直接判无效，禁止回退 new Date() 静默滚月
+        return '';
       }
 
       const parsed = new Date(raw);
@@ -1271,15 +1299,25 @@ const lunarBiz = {
       return formatDateInputInTimezone(new Date(), timezone);
     }
 
-    function addCalendarPeriodToDateString(value, amount, unit) {
+    function addCalendarPeriodToDateString(value, amount, unit, options) {
       const date = createUtcCalendarDate(value);
-      if (!date) return '';
+      const delta = Number(amount);
+      if (!date || !Number.isFinite(delta)) return '';
+      const endOfMonth = !!(options && options.endOfMonth);
       if (unit === 'day') {
-        date.setUTCDate(date.getUTCDate() + amount);
+        date.setUTCDate(date.getUTCDate() + delta);
       } else if (unit === 'month') {
-        date.setUTCMonth(date.getUTCMonth() + amount);
+        if (endOfMonth) {
+          const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + delta + 1, 0));
+          return formatUtcCalendarDate(last);
+        }
+        date.setUTCMonth(date.getUTCMonth() + delta);
       } else if (unit === 'year') {
-        date.setUTCFullYear(date.getUTCFullYear() + amount);
+        if (endOfMonth && date.getUTCMonth() === 1 && date.getUTCDate() >= 28) {
+          const last = new Date(Date.UTC(date.getUTCFullYear() + delta, 2, 0));
+          return formatUtcCalendarDate(last);
+        }
+        date.setUTCFullYear(date.getUTCFullYear() + delta);
       }
       return formatUtcCalendarDate(date);
     }
@@ -1397,20 +1435,20 @@ const lunarBiz = {
       if (list.length === 0) return '';
 
       var parts = [];
-      var beforeDays = list
+      var beforeDays = Array.from(new Set(list
         .filter(function (r) { return r.type === 'before_expiry' && r.unit !== 'hours'; })
-        .map(function (r) { return r.value; })
-        .filter(function (v) { return Number.isFinite(v); })
+        .map(function (r) { return Number(r.value); })
+        .filter(function (v) { return Number.isFinite(v) && v > 0; })))
         .sort(function (a, b) { return b - a; });
-      var beforeHours = list
+      var beforeHours = Array.from(new Set(list
         .filter(function (r) { return r.type === 'before_expiry' && r.unit === 'hours'; })
-        .map(function (r) { return r.value; })
-        .filter(function (v) { return Number.isFinite(v); })
+        .map(function (r) { return Number(r.value); })
+        .filter(function (v) { return Number.isFinite(v) && v > 0; })))
         .sort(function (a, b) { return b - a; });
 
       if (beforeDays.length > 0) parts.push('提前 ' + beforeDays.join('/') + ' 天');
       if (beforeHours.length > 0) parts.push('提前 ' + beforeHours.join('/') + ' 小时');
-      if (list.some(function (r) { return r.type === 'on_expiry' || (r.type === 'before_expiry' && r.value === 0); })) {
+      if (list.some(function (r) { return r.type === 'on_expiry' || (r.type === 'before_expiry' && Number(r.value) === 0); })) {
         parts.push('到期当天');
       }
       var after = list.find(function (r) { return r.type === 'after_expiry'; });
@@ -1425,27 +1463,39 @@ const lunarBiz = {
       // 优先使用真实多规则（列表 API 已附带 reminderRules / reminderRulesSummary）
       // 注意：整函数统一用 var，避免 var/let 同名重复声明导致整页脚本中断
       var rules = Array.isArray(subscription.reminderRules) ? subscription.reminderRules : null;
+      var enabled = rules ? rules.filter(function (r) { return r && r.isEnabled !== false; }) : null;
       var summary = subscription.reminderRulesSummary || (rules ? formatReminderRulesSummary(rules) : '');
       var unit;
       var value;
 
+      // 显式清空或全部禁用提醒规则
+      if (rules && enabled && enabled.length === 0) {
+        return { unit: 'day', value: -1, hasReminder: false, displayText: '未设置提醒', subtitle: '已静音' };
+      }
+
       if (summary) {
-        var enabled = rules ? rules.filter(function (r) { return r && r.isEnabled !== false; }) : [];
-        var beforeDays = enabled
+        var activeRules = enabled || [];
+        var beforeDays = activeRules
           .filter(function (r) { return r.type === 'before_expiry' && r.unit !== 'hours'; })
           .map(function (r) { return Number(r.value); })
           .filter(function (v) { return Number.isFinite(v); });
-        var beforeHours = enabled
+        var beforeHours = activeRules
           .filter(function (r) { return r.type === 'before_expiry' && r.unit === 'hours'; })
           .map(function (r) { return Number(r.value); })
           .filter(function (v) { return Number.isFinite(v); });
+        var hasOnExpiry = activeRules.some(function (r) { return r.type === 'on_expiry' || (r.type === 'before_expiry' && Number(r.value) === 0); });
         var maxDay = beforeDays.length ? Math.max.apply(null, beforeDays) : null;
         var maxHour = beforeHours.length ? Math.max.apply(null, beforeHours) : null;
         unit = maxHour != null && (maxDay == null || maxHour / 24 > maxDay) ? 'hour' : 'day';
         value = unit === 'hour'
           ? (maxHour != null ? maxHour : 0)
-          : (maxDay != null ? maxDay : (enabled.some(function (r) { return r.type === 'on_expiry'; }) ? 0 : 7));
-        return { unit: unit, value: value, displayText: summary };
+          : (maxDay != null ? maxDay : (hasOnExpiry ? 0 : -1));
+        var subtitle = activeRules.length > 1
+          ? '多规则触发'
+          : (activeRules[0] && activeRules[0].type === 'after_expiry'
+              ? '过期后重复提醒'
+              : (unit === 'hour' ? '小时级触发' : '精确日触发'));
+        return { unit: unit, value: value, hasReminder: true, displayText: summary, subtitle: subtitle };
       }
 
       var fallbackDays = subscription.reminderDays !== undefined ? subscription.reminderDays : 7;
@@ -1469,33 +1519,45 @@ const lunarBiz = {
       return {
         unit: unit,
         value: value,
-        displayText: unit === 'hour' ? '提前' + value + '小时' : '提前' + value + '天'
+        hasReminder: true,
+        displayText: value === 0 ? '到期当天' : (unit === 'hour' ? '提前' + value + '小时' : '提前' + value + '天'),
+        subtitle: unit === 'hour' ? '小时级触发' : '精确日触发'
       };
     }
 
     function attachHoverListeners() {
+      // 只注册一次全局滚动关闭监听器，彻底避免重绘内存泄漏
+      if (!window.__tooltipScrollBound) {
+        window.__tooltipScrollBound = true;
+        window.addEventListener('scroll', () => {
+          document.querySelectorAll('.hover-tooltip.show, .notes-tooltip.show').forEach(el => {
+            el.classList.remove('show');
+          });
+        }, { passive: true });
+      }
+
       function positionTooltip(element, tooltip) {
         const rect = element.getBoundingClientRect();
-        const tooltipHeight = 100;
+        const tooltipHeight = tooltip.offsetHeight || 90;
+        const tooltipWidth = Math.min(320, window.innerWidth - 16);
         const viewportHeight = window.innerHeight;
-        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
 
-        let top = rect.bottom + scrollTop + 8;
+        // position: fixed 基准为视口坐标，不可叠加 scrollTop
+        let top = rect.bottom + 8;
         let left = rect.left;
 
-        if (rect.bottom + tooltipHeight > viewportHeight) {
-          top = rect.top + scrollTop - tooltipHeight - 8;
-          tooltip.style.transform = 'translateY(10px)';
+        if (rect.bottom + tooltipHeight + 16 > viewportHeight) {
+          top = Math.max(8, rect.top - tooltipHeight - 8);
+          tooltip.style.transform = 'translateY(0)';
           tooltip.classList.add('tooltip-above');
         } else {
-          tooltip.style.transform = 'translateY(-10px)';
+          tooltip.style.transform = 'translateY(0)';
           tooltip.classList.remove('tooltip-above');
         }
 
-        const maxLeft = window.innerWidth - 320 - 20;
-        if (left > maxLeft) {
-          left = maxLeft;
-        }
+        const maxLeft = Math.max(8, window.innerWidth - tooltipWidth - 8);
+        if (left > maxLeft) left = maxLeft;
+        if (left < 8) left = 8;
 
         tooltip.style.left = left + 'px';
         tooltip.style.top = top + 'px';
@@ -1515,12 +1577,6 @@ const lunarBiz = {
           notesElement.addEventListener('mouseleave', () => {
             tooltip.classList.remove('show');
           });
-
-          window.addEventListener('scroll', () => {
-            if (tooltip.classList.contains('show')) {
-              tooltip.classList.remove('show');
-            }
-          }, { passive: true });
         }
       });
 
@@ -1538,12 +1594,6 @@ const lunarBiz = {
           hoverElement.addEventListener('mouseleave', () => {
             tooltip.classList.remove('show');
           });
-
-          window.addEventListener('scroll', () => {
-            if (tooltip.classList.contains('show')) {
-              tooltip.classList.remove('show');
-            }
-          }, { passive: true });
         }
       });
     }
@@ -1551,7 +1601,7 @@ const lunarBiz = {
     function getCurrencySymbol(currency) {
       const currencySymbols = {
         'CNY': '¥', 'USD': '$', 'HKD': 'HK$', 'TWD': 'NT$',
-        'JPY': '¥', 'EUR': '€', 'GBP': '£', 'KRW': '₩', 'TRY': '₺'
+        'JPY': 'JP¥', 'EUR': '€', 'GBP': '£', 'KRW': '₩', 'TRY': '₺'
       };
       return currencySymbols[currency] || '¥';
     }
@@ -1606,33 +1656,51 @@ const lunarBiz = {
       const currentTimestamp = currentTime.getTime();
       const currentDateInTimezone = createUtcCalendarDate(getTodayDateStringInTimezone(globalTimezone));
 
+      function computeSubTiming(subscription) {
+        const expiryDate = new Date(subscription.expiryDate);
+        const expiryDateKey = formatDateInputInTimezone(subscription.expiryDate, globalTimezone);
+        const expiryDateInTimezone = createUtcCalendarDate(expiryDateKey);
+        const daysDiff = currentDateInTimezone && expiryDateInTimezone
+          ? Math.round((expiryDateInTimezone.getTime() - currentDateInTimezone.getTime()) / (1000 * 60 * 60 * 24))
+          : 0;
+        const diffMs = expiryDate.getTime() - currentTimestamp;
+        const diffHours = diffMs / (1000 * 60 * 60);
+        const reminder = getReminderSettings(subscription);
+        // 到期日按本地自然日计算：daysDiff < 0 才算已过期（避免到期日当天 00:01 被误标为红色已过期）
+        const isExpired = daysDiff < 0;
+        const isSoon = !isExpired && (
+          daysDiff === 0 || (
+            reminder.hasReminder && reminder.value >= 0 && (
+              reminder.unit === 'hour'
+                ? diffHours >= 0 && diffHours <= reminder.value
+                : daysDiff >= 0 && daysDiff <= reminder.value
+            )
+          )
+        );
+        return { daysDiff, diffMs, diffHours, reminder, isExpired, isSoon };
+      }
+
       // 状态筛选需要先算 daysDiff / soon，故在此处过滤
       if (selectedStatus) {
         filtered = filtered.filter(subscription => {
-          const expiryDate = new Date(subscription.expiryDate);
-          const expiryDateKey = formatDateInputInTimezone(subscription.expiryDate, globalTimezone);
-          const expiryDateInTimezone = createUtcCalendarDate(expiryDateKey);
-          const daysDiff = currentDateInTimezone && expiryDateInTimezone
-            ? Math.round((expiryDateInTimezone.getTime() - currentDateInTimezone.getTime()) / (1000 * 60 * 60 * 24))
-            : 0;
-          const diffMs = expiryDate.getTime() - currentTimestamp;
-          const diffHours = diffMs / (1000 * 60 * 60);
-          const reminder = getReminderSettings(subscription);
-          const isSoon = reminder.unit === 'hour'
-            ? diffHours >= 0 && diffHours <= reminder.value
-            : daysDiff >= 0 && daysDiff <= reminder.value;
-
+          const { isExpired, isSoon } = computeSubTiming(subscription);
           if (selectedStatus === 'disabled') return subscription.isActive === false;
           if (subscription.isActive === false) return false;
-          if (selectedStatus === 'expired') return daysDiff < 0 || diffMs < 0;
-          if (selectedStatus === 'soon') return isSoon && !(daysDiff < 0 || diffMs < 0);
-          if (selectedStatus === 'active') return !(daysDiff < 0 || diffMs < 0) && !isSoon;
+          if (selectedStatus === 'expired') return isExpired;
+          if (selectedStatus === 'soon') return isSoon;
+          if (selectedStatus === 'active') return !isExpired && !isSoon;
           return true;
         });
       }
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-gray-500"><div>没有符合条件的订阅</div><button onclick="document.getElementById(\'searchKeyword\').value=\'\';document.getElementById(\'clearSearch\').style.display=\'none\';document.getElementById(\'categoryFilter\').value=\'\';document.getElementById(\'modeFilter\').value=\'\';document.getElementById(\'statusFilter\').value=\'\';renderSubscriptionTable();" class="mt-2 text-sm text-indigo-600 hover:text-indigo-800"><i class="fas fa-undo mr-1"></i>清除筛选条件</button></td></tr>';
+        const hasAnySubs = Array.isArray(subscriptionsCache) && subscriptionsCache.length > 0;
+        const hasActiveFilters = Boolean(keyword || selectedCategory || selectedMode || selectedStatus);
+        if (!hasAnySubs && !hasActiveFilters) {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-gray-500"><div>还没有添加任何订阅</div><div class="text-xs text-gray-400 mt-1">点击右上角「添加新订阅」开始记录</div></td></tr>';
+        } else {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-gray-500"><div>没有符合条件的订阅</div><button type="button" onclick="document.getElementById(\'searchKeyword\').value=\'\';document.getElementById(\'clearSearch\').style.display=\'none\';document.getElementById(\'categoryFilter\').value=\'\';document.getElementById(\'modeFilter\').value=\'\';document.getElementById(\'statusFilter\').value=\'\';renderSubscriptionTable();" class="mt-2 text-sm text-indigo-600 hover:text-indigo-800"><i class="fas fa-undo mr-1"></i>清除筛选条件</button></td></tr>';
+        }
         return;
       }
 
@@ -1649,24 +1717,12 @@ const lunarBiz = {
           ? '<div class="text-xs text-purple-600 mt-1">日历类型：农历</div>'
           : '<div class="text-xs text-gray-600 mt-1">日历类型：公历</div>';
 
-        const expiryDate = new Date(subscription.expiryDate);
-        const expiryDateKey = formatDateInputInTimezone(subscription.expiryDate, globalTimezone);
-        const expiryDateInTimezone = createUtcCalendarDate(expiryDateKey);
-        const daysDiff = currentDateInTimezone && expiryDateInTimezone
-          ? Math.round((expiryDateInTimezone.getTime() - currentDateInTimezone.getTime()) / (1000 * 60 * 60 * 24))
-          : 0;
-        const diffMs = expiryDate.getTime() - currentTimestamp;
-        const diffHours = diffMs / (1000 * 60 * 60);
-
-        const reminder = getReminderSettings(subscription);
-        const isSoon = reminder.unit === 'hour'
-          ? diffHours >= 0 && diffHours <= reminder.value
-          : daysDiff >= 0 && daysDiff <= reminder.value;
+        const { daysDiff, reminder, isExpired, isSoon } = computeSubTiming(subscription);
 
         let statusHtml = '';
         if (!subscription.isActive) {
           statusHtml = '<span class="px-2 py-1 text-xs font-medium rounded-full text-white bg-gray-500"><i class="fas fa-pause-circle mr-1"></i>已停用</span>';
-        } else if (daysDiff < 0 || diffMs < 0) {
+        } else if (isExpired) {
           statusHtml = '<span class="px-2 py-1 text-xs font-medium rounded-full text-white bg-red-500"><i class="fas fa-exclamation-circle mr-1"></i>已过期</span>';
         } else if (isSoon) {
           statusHtml = '<span class="px-2 py-1 text-xs font-medium rounded-full text-white bg-yellow-500"><i class="fas fa-exclamation-triangle mr-1"></i>即将到期</span>';
@@ -1742,7 +1798,7 @@ const lunarBiz = {
         const periodHtml = periodText ? createHoverText('周期: ' + periodText, 20, 'text-xs text-gray-500 mt-1') : '';
         const modeLabel = (subscription.subscriptionMode === 'reset') ? '到期重置' : '循环订阅';
         const modeIconClass = (subscription.subscriptionMode === 'reset') ? 'fa-hourglass-end' : 'fa-sync';
-        const modeColorClass = (subscription.subscriptionMode === 'reset') ? 'text-orange-500' : 'text-blue-500';
+        const modeColorClass = (subscription.subscriptionMode === 'reset') ? 'text-yellow-600' : 'text-blue-500';
         const modeHtml = '<div class="text-xs ' + modeColorClass + ' mt-1"><i class="fas ' + modeIconClass + ' mr-1"></i>' + modeLabel + '</div>';
 
         const categoryTokens = normalizeCategoryTokens(subscription.category);
@@ -1757,19 +1813,12 @@ const lunarBiz = {
         const lunarHtml = lunarExpiryText ? createHoverText('农历: ' + lunarExpiryText, 25, 'text-xs text-blue-600 mt-1') : '';
 
         let daysLeftText = '';
-        if (diffMs < 0) {
-          const absDays = Math.abs(daysDiff);
-          if (absDays >= 1) {
-            daysLeftText = '已过期' + absDays + '天';
-          } else {
-            const absHours = Math.ceil(Math.abs(diffHours));
-            daysLeftText = '已过期' + absHours + '小时';
-          }
-        } else if (daysDiff >= 1) {
-          daysLeftText = '还剩' + daysDiff + '天';
+        if (daysDiff < 0) {
+          daysLeftText = '已过期 ' + Math.abs(daysDiff) + ' 天';
+        } else if (daysDiff === 0) {
+          daysLeftText = '今天到期';
         } else {
-          const hoursLeft = Math.max(0, Math.ceil(diffHours));
-          daysLeftText = hoursLeft > 0 ? '约 ' + hoursLeft + ' 小时后到期' : '即将到期';
+          daysLeftText = '还剩 ' + daysDiff + ' 天';
         }
 
         const startDateText = subscription.startDate
@@ -1778,22 +1827,20 @@ const lunarBiz = {
         const startDateHtml = startDateText ? createHoverText(startDateText, 30, 'text-xs text-gray-500 mt-1') : '';
 
         const reminderHtml = '<div class="text-sm text-gray-900"><i class="fas fa-bell mr-1 text-indigo-500"></i>' +
-          reminder.displayText + '</div>' +
-          '<div class="text-xs text-gray-400 mt-1">精确日触发</div>';
+          escapeHtml(reminder.displayText) + '</div>' +
+          '<div class="text-xs text-gray-400 mt-1">' + escapeHtml(reminder.subtitle || '精确日触发') + '</div>';
 
-        const currencySymbols = {
-          'CNY': '¥', 'USD': '$', 'HKD': 'HK$', 'TWD': 'NT$', 
-          'JPY': '¥', 'EUR': '€', 'GBP': '£', 'KRW': '₩', 'TRY': '₺'
-        };
-        const currencySymbol = currencySymbols[subscription.currency] || '¥';
+        const currencySymbol = getCurrencySymbol(subscription.currency);
 
-        const hasAmount = subscription.amount !== null && subscription.amount !== undefined && !Number.isNaN(Number(subscription.amount));
+        const hasAmount = subscription.amount !== null && subscription.amount !== undefined && subscription.amount !== '' && !Number.isNaN(Number(subscription.amount));
         const amountHtml = hasAmount
           ? '<div class="flex items-center gap-1">' +
-              '<span class="text-xs text-gray-500 font-bold">' + currencySymbol + '</span>' +
+              '<span class="text-xs text-gray-500 font-bold">' + escapeHtml(currencySymbol) + '</span>' +
               '<span class="text-sm font-medium text-gray-900">' + Number(subscription.amount).toFixed(2) + '</span>' +
             '</div>'
           : '<span class="text-xs text-gray-400">未设置</span>';
+
+        const safeId = escapeHtml(subscription.id);
 
         row.innerHTML =
           '<td data-label="名称" class="px-4 py-3"><div class="td-content-wrapper">' +
@@ -1811,9 +1858,9 @@ const lunarBiz = {
             calendarTypeHtml +
           '</div></td>' +
           '<td data-label="到期" class="px-4 py-3"><div class="td-content-wrapper">' +
-            '<div class="text-sm text-gray-900">' + expiryDateText + '</div>' +
+            '<div class="text-sm text-gray-900">' + escapeHtml(expiryDateText) + '</div>' +
             lunarHtml +
-            '<div class="text-xs text-gray-500 mt-1">' + daysLeftText + '</div>' +
+            '<div class="text-xs text-gray-500 mt-1">' + escapeHtml(daysLeftText) + '</div>' +
             startDateHtml +
           '</div></td>' +
           '<td data-label="金额" class="px-4 py-3"><div class="td-content-wrapper">' +
@@ -1825,15 +1872,15 @@ const lunarBiz = {
           '<td data-label="状态" class="px-4 py-3"><div class="td-content-wrapper">' + statusHtml + '</div></td>' +
           '<td data-label="操作" class="px-4 py-3">' +
             '<div class="action-buttons-wrapper">' +
-              '<button class="edit btn-primary text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + subscription.id + '"><i class="fas fa-edit mr-1"></i>编辑</button>' +
-              '<button class="clone btn-clone text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + subscription.id + '" title="克隆为新订阅"><i class="fas fa-copy mr-1"></i>克隆</button>' +
-              '<button class="view-history btn-history text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + subscription.id + '" title="查看支付历史"><i class="fas fa-history mr-1"></i>历史</button>' +
-              '<button class="test-notify btn-info text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + subscription.id + '"><i class="fas fa-paper-plane mr-1"></i>测试</button>' +
-              '<button class="renew-now btn-success text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + subscription.id + '" title="立即续订一个周期"><i class="fas fa-sync-alt mr-1"></i>续订</button>' +
-              '<button class="delete btn-danger text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + subscription.id + '"><i class="fas fa-trash-alt mr-1"></i>删除</button>' +
+              '<button class="edit btn-primary text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + safeId + '"><i class="fas fa-edit mr-1"></i>编辑</button>' +
+              '<button class="clone btn-clone text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + safeId + '" title="克隆为新订阅"><i class="fas fa-copy mr-1"></i>克隆</button>' +
+              '<button class="view-history btn-history text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + safeId + '" title="查看支付历史"><i class="fas fa-history mr-1"></i>历史</button>' +
+              '<button class="test-notify btn-info text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + safeId + '"><i class="fas fa-paper-plane mr-1"></i>测试</button>' +
+              '<button class="renew-now btn-success text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + safeId + '" title="立即续订一个周期"><i class="fas fa-sync-alt mr-1"></i>续订</button>' +
+              '<button class="delete btn-danger text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + safeId + '"><i class="fas fa-trash-alt mr-1"></i>删除</button>' +
               (subscription.isActive
-                ? '<button class="toggle-status btn-warning text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + subscription.id + '" data-action="deactivate"><i class="fas fa-pause-circle mr-1"></i>停用</button>'
-                : '<button class="toggle-status btn-success text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + subscription.id + '" data-action="activate"><i class="fas fa-play-circle mr-1"></i>启用</button>') +
+                ? '<button class="toggle-status btn-warning text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + safeId + '" data-action="deactivate"><i class="fas fa-pause-circle mr-1"></i>停用</button>'
+                : '<button class="toggle-status btn-success text-white px-2 py-1 rounded text-xs whitespace-nowrap" data-id="' + safeId + '" data-action="activate"><i class="fas fa-play-circle mr-1"></i>启用</button>') +
             '</div>' +
           '</td>';
 
@@ -1908,7 +1955,7 @@ const lunarBiz = {
     async function loadSubscriptions(showLoading = true) {
       try {
         const listShowLunar = document.getElementById('listShowLunar');
-        const saved = localStorage.getItem('showLunar');
+        const saved = safeGetStorage('showLunar');
         if (listShowLunar) {
           if (saved !== null) {
             listShowLunar.checked = saved === 'true';
@@ -1919,20 +1966,22 @@ const lunarBiz = {
 
         const tbody = document.getElementById('subscriptionsBody');
         if (tbody && showLoading) {
-          tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4"><i class="fas fa-spinner fa-spin mr-2"></i>加载中...</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4"><i class="fas fa-spinner fa-spin mr-2"></i>加载中...</td></tr>';
         }
 
         const response = await apiFetch('/api/subscriptions');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
         const data = await response.json();
 
         subscriptionsCache = Array.isArray(data) ? data : [];
         populateCategoryFilter(subscriptionsCache);
         renderSubscriptionTable();
       } catch (error) {
+        if (error && error.message === 'AUTH_EXPIRED') return;
         console.error('加载订阅失败:', error);
         const tbody = document.getElementById('subscriptionsBody');
         if (tbody) {
-          tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>加载失败，请刷新页面重试</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>加载失败，请刷新页面重试</td></tr>';
         }
         showToast('加载订阅列表失败', 'error');
       }
@@ -1971,6 +2020,7 @@ const lunarBiz = {
                 showToast('测试通知发送失败: ' + errorMessage, 'error', 4500);
             }
         } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
             console.error('测试通知失败:', error);
             showToast('发送测试通知时发生网络错误，请稍后重试', 'error');
         } finally {
@@ -1979,21 +2029,37 @@ const lunarBiz = {
         }
     }
 
+    function syncBodyScrollLock() {
+        const subModal = document.getElementById('subscriptionModal');
+        const hasOpenModal =
+            (subModal && !subModal.classList.contains('hidden')) ||
+            !!document.getElementById('paymentHistoryModal') ||
+            !!document.getElementById('renewFormModal') ||
+            !!document.getElementById('editPaymentModal');
+        document.body.classList.toggle('overflow-hidden', hasOpenModal);
+    }
+
     async function renewSubscriptionNow(e) {
-        const button = e.target.tagName === 'BUTTON' ? e.target : e.target.parentElement;
-        const id = button.dataset.id;
+        const button = e.target.closest('button') || e.target;
+        const id = button && button.dataset.id;
+        if (!id) return;
 
         try {
             const response = await apiFetch('/api/subscriptions/' + id);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
             const subscription = await response.json();
             showRenewFormModal(subscription);
         } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
             console.error('获取订阅信息失败:', error);
             showToast('获取订阅信息时发生错误', 'error');
         }
     }
 
     function showRenewFormModal(subscription) {
+        const existingModal = document.getElementById('renewFormModal');
+        if (existingModal) existingModal.remove();
+
         const today = getTodayDateStringInTimezone(globalTimezone);
         
         // 获取当前到期日的显示文本
@@ -2018,18 +2084,12 @@ const lunarBiz = {
         }
 
         const defaultAmount = subscription.amount !== null && subscription.amount !== undefined ? subscription.amount : 0;
-        
-        // 获取动态货币符号
-        const currencySymbols = {
-          'CNY': '¥', 'USD': '$', 'HKD': 'HK$', 'TWD': 'NT$', 
-          'JPY': '¥', 'EUR': '€', 'GBP': '£', 'KRW': '₩', 'TRY': '₺'
-        };
         const currency = subscription.currency || 'CNY';
-        const symbol = currencySymbols[currency] || '¥';
-        const currencyLabel = "(" + currency + " " + symbol + ")";
+        const symbol = getCurrencySymbol(currency);
+        const currencyLabel = "(" + escapeHtml(currency) + " " + escapeHtml(symbol) + ")";
         
         const lunarBadge = subscription.useLunar ? 
-            '<span class="text-sm bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full border border-purple-200 shrink-0">农历周期</span>' : '';
+            '<span class="text-sm bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full border border-purple-200 flex-shrink-0">农历周期</span>' : '';
 
         // 构建 Modal HTML
         const modalHtml = 
@@ -2039,7 +2099,7 @@ const lunarBiz = {
             '            <h3 class="text-xl font-semibold text-gray-900">' +
             '                <i class="fas fa-sync-alt mr-2"></i>手动续订 - ' + escapeHtml(subscription.name) +
             '            </h3>' +
-            '            <button onclick="closeRenewFormModal()" class="text-gray-400 hover:text-gray-500">' +
+            '            <button type="button" onclick="closeRenewFormModal()" class="text-gray-400 hover:text-gray-500">' +
             '                <i class="fas fa-times text-2xl"></i>' +
             '            </button>' +
             '        </div>' +
@@ -2047,13 +2107,13 @@ const lunarBiz = {
             '        <form id="renewForm" class="mt-4 space-y-4">' +
             '            <div>' +
             '                <label class="block text-sm font-medium text-gray-700 mb-1">支付日期</label>' +
-            '                <input type="date" id="renewPaymentDate" value="' + today + '"' +
+            '                <input type="date" id="renewPaymentDate" value="' + escapeHtml(today) + '"' +
             '                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">' +
             '            </div>' +
             '' +
             '            <div>' +
             '                <label class="block text-sm font-medium text-gray-700 mb-1">支付金额 ' + currencyLabel + '</label>' +
-            '                <input type="number" id="renewAmount" value="' + defaultAmount + '" step="0.01" min="0"' +
+            '                <input type="number" id="renewAmount" value="' + escapeHtml(defaultAmount) + '" step="0.01" min="0"' +
             '                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">' +
             '            </div>' +
             '' +
@@ -2064,8 +2124,7 @@ const lunarBiz = {
             '                </div>' +
             '                <div class="flex items-center space-x-2">' +
             '                    <input type="number" id="renewPeriodMultiplier" value="1" min="1" max="120"' +
-            '                           class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"' +
-            '                           oninput="updateNewExpiryPreview()">' +
+            '                           class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">' +
             '                    <span class="text-gray-600">个</span>' + 
             '                </div>' +
             '                <p class="mt-1 text-xs text-gray-500">一次性续订多个周期（如12个月）</p>' +
@@ -2073,11 +2132,11 @@ const lunarBiz = {
             '' +
             '            <div class="bg-blue-50 rounded-lg p-4 mb-4">' +
             '                <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-3 sm:mb-2">' +
-            '                    <span class="text-gray-500 text-sm shrink-0">当前到期:</span>' +
-            '                    <span class="font-medium text-gray-900 text-sm break-words">' + currentExpiryDisplay + '</span>' +
+            '                    <span class="text-gray-500 text-sm flex-shrink-0">当前到期:</span>' +
+            '                    <span class="font-medium text-gray-900 text-sm break-words">' + escapeHtml(currentExpiryDisplay) + '</span>' +
             '                </div>' +
             '                <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">' +
-            '                    <span class="text-gray-500 text-sm shrink-0">新到期日:</span>' +
+            '                    <span class="text-gray-500 text-sm flex-shrink-0">新到期日:</span>' +
             '                    <span class="font-medium text-blue-600 text-sm break-words" id="newExpiryPreview">计算中...</span>' +
             '                </div>' +
             '            </div>' +
@@ -2103,63 +2162,77 @@ const lunarBiz = {
             '</div>';
 
         document.body.insertAdjacentHTML('beforeend', modalHtml);
-        document.body.classList.add('overflow-hidden');
+        syncBodyScrollLock();
         document.getElementById('renewForm').dataset.subscriptionId = subscription.id;
         document.getElementById('renewForm').dataset.subscriptionData = JSON.stringify(subscription);
         updateNewExpiryPreview();
         document.getElementById('renewForm').addEventListener('submit', handleRenewFormSubmit);
         document.getElementById('renewPeriodMultiplier').addEventListener('input', updateNewExpiryPreview);
+        document.getElementById('renewPaymentDate').addEventListener('input', updateNewExpiryPreview);
+        document.getElementById('renewPaymentDate').addEventListener('change', updateNewExpiryPreview);
     }
 
     function updateNewExpiryPreview() {
         const form = document.getElementById('renewForm');
-        if (!form) return;
+        const previewEl = document.getElementById('newExpiryPreview');
+        if (!form || !previewEl) return;
 
         const subscription = JSON.parse(form.dataset.subscriptionData);
-        const multiplier = parseInt(document.getElementById('renewPeriodMultiplier').value) || 1;
+        const rawMult = parseInt(document.getElementById('renewPeriodMultiplier').value, 10);
+        const multiplier = Math.min(120, Math.max(1, Number.isFinite(rawMult) ? rawMult : 1));
+        const paymentDateStr = normalizeDateString(document.getElementById('renewPaymentDate').value) || getTodayDateStringInTimezone(globalTimezone);
+        const currentExpiryStr = formatDateInputInTimezone(subscription.expiryDate, globalTimezone);
+        const mode = subscription.subscriptionMode || 'cycle';
 
-        // 获取基准日期，避免直接 new Date() 的时区问题
-        const parts = parseCalendarDateParts(formatDateInputInTimezone(subscription.expiryDate, globalTimezone)) || { year: 2024, month: 1, day: 1 };
+        // 与后端 manualRenewSubscription 保持完全一致：
+        // reset 模式从支付日起算；cycle 模式取 max(当前到期日, 支付日)
+        let baseDateStr = paymentDateStr;
+        if (mode !== 'reset' && currentExpiryStr && currentExpiryStr > paymentDateStr) {
+            baseDateStr = currentExpiryStr;
+        }
+        const parts = parseCalendarDateParts(baseDateStr);
+        if (!parts) {
+            previewEl.textContent = '日期格式无效';
+            return;
+        }
+
+        const periodValue = Number(subscription.periodValue) || 1;
+        const periodUnit = subscription.periodUnit || 'month';
         
         if (subscription.useLunar) {
             try {
-                // 1. 转为农历对象
-                let lunar = lunarCalendar.solar2lunar(parts.year, parts.month, parts.day);
-                
-                if (lunar) {
-                    // 2. 循环添加周期
-                    let nextLunar = lunar;
-                    for(let i = 0; i < multiplier; i++) {
-                        nextLunar = lunarBiz.addLunarPeriod(nextLunar, subscription.periodValue, subscription.periodUnit);
-                    }
-                    
-                    // 3. 转回公历
-                    const solar = lunarBiz.lunar2solar(nextLunar);
-                    
-                    // 重点：用计算出的公历日期重新获取完整的农历对象，确保有 fullStr 属性
-                    const fullNextLunar = lunarCalendar.solar2lunar(solar.year, solar.month, solar.day);
-                    
-                    // 格式化输出 YYYY-MM-DD
-                    const resultStr = solar.year + '-' + 
-                                      String(solar.month).padStart(2, '0') + '-' + 
-                                      String(solar.day).padStart(2, '0');
-                                      
-                    document.getElementById('newExpiryPreview').textContent = resultStr + ' (农历: ' + fullNextLunar.fullStr + ')';
-                } else {
-                    document.getElementById('newExpiryPreview').textContent = '日期计算错误';
+                const lunar = lunarCalendar.solar2lunar(parts.year, parts.month, parts.day);
+                if (!lunar) {
+                    previewEl.textContent = '超出农历支持范围（1900-2100年）';
+                    return;
                 }
+                let nextLunar = lunar;
+                for (let i = 0; i < multiplier; i++) {
+                    nextLunar = lunarBiz.addLunarPeriod(nextLunar, periodValue, periodUnit);
+                    if (!nextLunar) break;
+                }
+                const solar = nextLunar ? lunarBiz.lunar2solar(nextLunar) : null;
+                if (!solar) {
+                    previewEl.textContent = '超出农历支持范围（1900-2100年）';
+                    return;
+                }
+                const fullNextLunar = lunarCalendar.solar2lunar(solar.year, solar.month, solar.day);
+                const resultStr = solar.year + '-' + pad2(solar.month) + '-' + pad2(solar.day);
+                previewEl.textContent = fullNextLunar
+                    ? resultStr + ' (农历: ' + fullNextLunar.fullStr + ')'
+                    : resultStr;
             } catch (e) {
                 console.error(e);
-                document.getElementById('newExpiryPreview').textContent = '计算出错';
+                previewEl.textContent = '计算出错';
             }
         } else {
-            // 公历计算逻辑
-            const totalPeriodValue = subscription.periodValue * multiplier;
-            document.getElementById('newExpiryPreview').textContent = addCalendarPeriodToDateString(
-              `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`,
+            const totalPeriodValue = periodValue * multiplier;
+            previewEl.textContent = addCalendarPeriodToDateString(
+              baseDateStr,
               totalPeriodValue,
-              subscription.periodUnit
-            );
+              periodUnit,
+              { endOfMonth: !!subscription.endOfMonth }
+            ) || '计算出错';
         }
     }
 
@@ -2170,10 +2243,11 @@ const lunarBiz = {
         const subscriptionId = form.dataset.subscriptionId;
         const confirmBtn = document.getElementById('confirmRenewBtn');
 
+        const rawMult = parseInt(document.getElementById('renewPeriodMultiplier').value, 10);
         const options = {
             paymentDate: document.getElementById('renewPaymentDate').value,
             amount: parseFloat(document.getElementById('renewAmount').value) || 0,
-            periodMultiplier: parseInt(document.getElementById('renewPeriodMultiplier').value) || 1,
+            periodMultiplier: Math.min(120, Math.max(1, Number.isFinite(rawMult) ? rawMult : 1)),
             note: document.getElementById('renewNote').value || '手动续订'
         };
 
@@ -2187,18 +2261,19 @@ const lunarBiz = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(options)
             });
-            const result = await response.json();
+            const result = await response.json().catch(() => ({}));
 
-            if (result.success) {
+            if (response.ok && result.success) {
                 showToast(result.message || '续订成功', 'success');
                 closeRenewFormModal();
                 await loadSubscriptions(false);
             } else {
-                showToast(result.message || '续订失败', 'error');
+                showToast(result.message || ('续订失败 (HTTP ' + response.status + ')'), 'error');
                 confirmBtn.innerHTML = originalBtnContent;
                 confirmBtn.disabled = false;
             }
         } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
             console.error('续订失败:', error);
             showToast('续订时发生错误', 'error');
             confirmBtn.innerHTML = originalBtnContent;
@@ -2213,44 +2288,52 @@ const lunarBiz = {
         const modal = document.getElementById('renewFormModal');
         if (modal) {
             modal.remove();
-            document.body.classList.remove('overflow-hidden');
+            syncBodyScrollLock();
         }
     };
 
     async function viewPaymentHistory(e) {
-        const button = e.target.tagName === 'BUTTON' ? e.target : e.target.parentElement;
-        const id = button.dataset.id;
+        const button = e.target.closest('button') || e.target;
+        const id = button && button.dataset.id;
+        if (!id) return;
 
         try {
-            const response = await apiFetch('/api/subscriptions/' + id + '/payments');
+            const [response, subscriptionResponse] = await Promise.all([
+                apiFetch('/api/subscriptions/' + id + '/payments'),
+                apiFetch('/api/subscriptions/' + id)
+            ]);
+            if (!response.ok || !subscriptionResponse.ok) {
+                throw new Error('HTTP ' + (response.ok ? subscriptionResponse.status : response.status));
+            }
             const result = await response.json();
-
             if (!result.success) {
                 showToast(result.message || '获取支付历史失败', 'error');
                 return;
             }
 
             const payments = result.payments || [];
-            const subscriptionResponse = await apiFetch('/api/subscriptions/' + id);
-            const subscriptionData = await subscriptionResponse.json();
-            const subscription = subscriptionData;
-
+            const subscription = await subscriptionResponse.json();
             showPaymentHistoryModal(subscription, payments);
         } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
             console.error('获取支付历史失败:', error);
             showToast('获取支付历史时发生错误', 'error');
         }
     }
 
     function showPaymentHistoryModal(subscription, payments) {
-        const totalAmount = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
-        const paymentCount = payments.length;
+        const existingModal = document.getElementById('paymentHistoryModal');
+        if (existingModal) existingModal.remove();
+
+        const safePayments = Array.isArray(payments) ? payments : [];
+        const totalAmount = safePayments.reduce((sum, p) => sum + (Number(p && p.amount) || 0), 0);
+        const paymentCount = safePayments.length;
 
         let paymentsHtml = '';
-        if (payments.length === 0) {
+        if (safePayments.length === 0) {
             paymentsHtml = '<div class="text-center text-gray-500 py-8">暂无支付记录</div>';
         } else {
-            paymentsHtml = payments.reverse().map(payment => {
+            paymentsHtml = [...safePayments].reverse().map(payment => {
                 const typeLabel = payment.type === 'initial' ? '初始订阅' :
                                 payment.type === 'manual' ? '手动续订' :
                                 payment.type === 'auto' ? '自动续订' : '未知';
@@ -2266,18 +2349,19 @@ const lunarBiz = {
                     const options = { month: 'short' };
                     const startStr = formatDateInTimezone(payment.periodStart, globalTimezone, options);
                     const endStr = formatDateInTimezone(payment.periodEnd, globalTimezone, options);
-                    periodHtml = '<div class="mt-1 ml-6 text-xs text-gray-500"><i class="fas fa-clock mr-1"></i>计费周期: ' + startStr + ' - ' + endStr + '</div>';
+                    periodHtml = '<div class="mt-1 ml-6 text-xs text-gray-500"><i class="fas fa-clock mr-1"></i>计费周期: ' + escapeHtml(startStr) + ' - ' + escapeHtml(endStr) + '</div>';
                 }
 
                 const noteHtml = payment.note ? '<div class="mt-1 ml-6 text-sm text-gray-600">' + escapeHtml(payment.note) + '</div>' : '';
-                const paymentDataJson = JSON.stringify(payment).replace(/"/g, '&quot;');
+                const safeSubId = escapeHtml(subscription.id);
+                const safePayId = escapeHtml(payment.id);
                 return `
                     <div class="border-b border-gray-200 py-3 hover:bg-gray-50">
                         <div class="flex justify-between items-start gap-3">
                             <div class="flex-1">
                                 <div class="flex items-center gap-2">
                                     <i class="fas fa-calendar-alt text-gray-400"></i>
-                                    <span class="font-medium">${formattedDate} ${formattedTime}</span>
+                                    <span class="font-medium">${escapeHtml(formattedDate)} ${escapeHtml(formattedTime)}</span>
                                     <span class="px-2 py-1 rounded text-xs font-medium ${typeClass}">${typeLabel}</span>
                                 </div>
                                 ${periodHtml}
@@ -2285,15 +2369,15 @@ const lunarBiz = {
                             </div>
                             <div class="flex items-center gap-3">
                                 <div class="text-right">
-                                    <div class="text-lg font-bold text-gray-900">${getCurrencySymbol(payment.currency || subscription.currency)}${Number(payment.amount || 0).toFixed(2)}</div>
+                                    <div class="text-lg font-bold text-gray-900">${escapeHtml(getCurrencySymbol(payment.currency || subscription.currency))}${Number(payment.amount || 0).toFixed(2)}</div>
                                 </div>
                                 <div class="flex gap-1">
-                                    <button onclick="editPaymentRecord('${subscription.id}', '${payment.id}')"
+                                    <button type="button" data-action="edit-payment" data-sub-id="${safeSubId}" data-payment-id="${safePayId}"
                                             class="text-blue-600 hover:text-blue-800 px-2 py-1"
                                             title="编辑">
                                         <i class="fas fa-edit"></i>
                                     </button>
-                                    <button onclick="deletePaymentRecord('${subscription.id}', '${payment.id}')"
+                                    <button type="button" data-action="delete-payment" data-sub-id="${safeSubId}" data-payment-id="${safePayId}"
                                             class="text-red-600 hover:text-red-800 px-2 py-1"
                                             title="删除">
                                         <i class="fas fa-trash-alt"></i>
@@ -2313,7 +2397,7 @@ const lunarBiz = {
                         <h3 class="text-xl font-semibold text-gray-900">
                             <i class="fas fa-history mr-2"></i>${escapeHtml(subscription.name)} - 支付历史
                         </h3>
-                        <button onclick="closePaymentHistoryModal()" class="text-gray-400 hover:text-gray-500">
+                        <button type="button" onclick="closePaymentHistoryModal()" class="text-gray-400 hover:text-gray-500">
                             <i class="fas fa-times text-2xl"></i>
                         </button>
                     </div>
@@ -2322,7 +2406,7 @@ const lunarBiz = {
                         <div class="grid grid-cols-2 gap-4">
                             <div class="text-center">
                                 <div class="text-sm text-gray-600">累计支出</div>
-                                <div class="text-2xl font-bold text-purple-600">${getCurrencySymbol(subscription.currency)}${totalAmount.toFixed(2)}</div>
+                                <div class="text-2xl font-bold text-purple-600">${escapeHtml(getCurrencySymbol(subscription.currency))}${totalAmount.toFixed(2)}</div>
                             </div>
                             <div class="text-center">
                                 <div class="text-sm text-gray-600">支付次数</div>
@@ -2331,12 +2415,12 @@ const lunarBiz = {
                         </div>
                     </div>
 
-                    <div class="mt-4 max-h-96 overflow-y-auto">
+                    <div id="paymentHistoryList" class="mt-4 max-h-96 overflow-y-auto">
                         ${paymentsHtml}
                     </div>
 
                     <div class="mt-4 flex justify-end">
-                        <button onclick="closePaymentHistoryModal()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded">
+                        <button type="button" onclick="closePaymentHistoryModal()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded">
                             关闭
                         </button>
                     </div>
@@ -2345,7 +2429,24 @@ const lunarBiz = {
         `;
 
         document.body.insertAdjacentHTML('beforeend', modalHtml);
-        document.body.classList.add('overflow-hidden');
+        syncBodyScrollLock();
+
+        // 事件代理绑定编辑与删除按钮，避免内联 onclick 字符串拼接带来的 XSS 风险
+        const listEl = document.getElementById('paymentHistoryList');
+        if (listEl) {
+            listEl.addEventListener('click', (event) => {
+                const btn = event.target.closest('button[data-action]');
+                if (!btn) return;
+                const subId = btn.dataset.subId;
+                const payId = btn.dataset.paymentId;
+                if (!subId || !payId) return;
+                if (btn.dataset.action === 'edit-payment') {
+                    window.editPaymentRecord(subId, payId);
+                } else if (btn.dataset.action === 'delete-payment') {
+                    window.deletePaymentRecord(subId, payId);
+                }
+            });
+        }
     }
 
     window.closePaymentHistoryModal = function(event) {
@@ -2355,7 +2456,7 @@ const lunarBiz = {
         const modal = document.getElementById('paymentHistoryModal');
         if (modal) {
             modal.remove();
-            document.body.classList.remove('overflow-hidden');
+            syncBodyScrollLock();
         }
     };
 
@@ -2365,21 +2466,20 @@ const lunarBiz = {
         }
 
         try {
-            const response = await apiFetch(`/api/subscriptions/${subscriptionId}/payments/${paymentId}`, {
+            const response = await apiFetch(`/api/subscriptions/${encodeURIComponent(subscriptionId)}/payments/${encodeURIComponent(paymentId)}`, {
                 method: 'DELETE'
             });
-            const result = await response.json();
+            const result = await response.json().catch(() => ({}));
 
-            if (result.success) {
+            if (response.ok && result.success) {
                 showToast(result.message || '支付记录已删除', 'success');
-                // 关闭当前模态框
                 closePaymentHistoryModal();
-                // 刷新订阅列表
                 await loadSubscriptions(false);
             } else {
-                showToast(result.message || '删除失败', 'error');
+                showToast(result.message || ('删除失败 (HTTP ' + response.status + ')'), 'error');
             }
         } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
             console.error('删除支付记录失败:', error);
             showToast('删除时发生错误', 'error');
         }
@@ -2387,15 +2487,19 @@ const lunarBiz = {
 
     window.editPaymentRecord = async function(subscriptionId, paymentId) {
         try {
-            // 获取订阅信息
-            const subResponse = await apiFetch(`/api/subscriptions/${subscriptionId}`);
+            const [subResponse, payResponse] = await Promise.all([
+                apiFetch(`/api/subscriptions/${encodeURIComponent(subscriptionId)}`),
+                apiFetch(`/api/subscriptions/${encodeURIComponent(subscriptionId)}/payments`)
+            ]);
+            if (!subResponse.ok || !payResponse.ok) {
+                throw new Error('HTTP ' + (subResponse.ok ? payResponse.status : subResponse.status));
+            }
             const subscription = await subResponse.json();
-
-            // 获取支付历史
-            const payResponse = await apiFetch(`/api/subscriptions/${subscriptionId}/payments`);
             const payResult = await payResponse.json();
 
-            const payment = payResult.payments.find(p => p.id === paymentId);
+            const payment = Array.isArray(payResult.payments)
+                ? payResult.payments.find(p => p.id === paymentId)
+                : null;
             if (!payment) {
                 showToast('支付记录不存在', 'error');
                 return;
@@ -2403,13 +2507,18 @@ const lunarBiz = {
 
             showEditPaymentModal(subscription, payment);
         } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
             console.error('获取支付记录失败:', error);
             showToast('获取支付记录时发生错误', 'error');
         }
     };
 
     function showEditPaymentModal(subscription, payment) {
+        const existingModal = document.getElementById('editPaymentModal');
+        if (existingModal) existingModal.remove();
+
         const formattedDate = formatDateInputInTimezone(payment.date, globalTimezone);
+        const paymentCurrency = payment.currency || subscription.currency || 'CNY';
 
         const modalHtml = `
             <div id="editPaymentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" onclick="closeEditPaymentModal(event)">
@@ -2418,7 +2527,7 @@ const lunarBiz = {
                         <h3 class="text-xl font-semibold text-gray-900">
                             <i class="fas fa-edit mr-2"></i>编辑支付记录
                         </h3>
-                        <button onclick="closeEditPaymentModal()" class="text-gray-400 hover:text-gray-500">
+                        <button type="button" onclick="closeEditPaymentModal()" class="text-gray-400 hover:text-gray-500">
                             <i class="fas fa-times text-2xl"></i>
                         </button>
                     </div>
@@ -2432,13 +2541,13 @@ const lunarBiz = {
 
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">支付日期</label>
-                            <input type="date" id="editPaymentDate" value="${formattedDate}"
+                            <input type="date" id="editPaymentDate" value="${escapeHtml(formattedDate)}"
                                    class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">支付金额 (${subscription.currency || 'CNY'} ${getCurrencySymbol(payment.currency || subscription.currency)})</label>
-                            <input type="number" id="editPaymentAmount" value="${payment.amount}" step="0.01" min="0"
+                            <label class="block text-sm font-medium text-gray-700 mb-1">支付金额 (${escapeHtml(paymentCurrency)} ${escapeHtml(getCurrencySymbol(paymentCurrency))})</label>
+                            <input type="number" id="editPaymentAmount" value="${escapeHtml(payment.amount ?? 0)}" step="0.01" min="0"
                                    class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
                         </div>
 
@@ -2464,14 +2573,16 @@ const lunarBiz = {
         `;
 
         document.body.insertAdjacentHTML('beforeend', modalHtml);
-        document.body.classList.add('overflow-hidden');
+        syncBodyScrollLock();
 
-        // 保存信息到表单
-        document.getElementById('editPaymentForm').dataset.subscriptionId = subscription.id;
-        document.getElementById('editPaymentForm').dataset.paymentId = payment.id;
+        // 保存信息到表单（保留该条支付记录原始币种）
+        const editForm = document.getElementById('editPaymentForm');
+        editForm.dataset.subscriptionId = subscription.id;
+        editForm.dataset.paymentId = payment.id;
+        editForm.dataset.paymentCurrency = paymentCurrency;
 
         // 绑定表单提交事件
-        document.getElementById('editPaymentForm').addEventListener('submit', handleEditPaymentSubmit);
+        editForm.addEventListener('submit', handleEditPaymentSubmit);
     }
 
     async function handleEditPaymentSubmit(e) {
@@ -2486,7 +2597,7 @@ const lunarBiz = {
         const paymentData = {
             date: document.getElementById('editPaymentDate').value,
             amount: parseFloat(document.getElementById('editPaymentAmount').value) || 0,
-            currency: currentSubscription?.currency || 'CNY',
+            currency: form.dataset.paymentCurrency || currentSubscription?.currency || 'CNY',
             note: document.getElementById('editPaymentNote').value
         };
 
@@ -2495,24 +2606,25 @@ const lunarBiz = {
         confirmBtn.disabled = true;
 
         try {
-            const response = await apiFetch(`/api/subscriptions/${subscriptionId}/payments/${paymentId}`, {
+            const response = await apiFetch(`/api/subscriptions/${encodeURIComponent(subscriptionId)}/payments/${encodeURIComponent(paymentId)}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(paymentData)
             });
-            const result = await response.json();
+            const result = await response.json().catch(() => ({}));
 
-            if (result.success) {
+            if (response.ok && result.success) {
                 showToast(result.message || '支付记录已更新', 'success');
                 closeEditPaymentModal();
                 closePaymentHistoryModal();
                 await loadSubscriptions(false);
             } else {
-                showToast(result.message || '更新失败', 'error');
+                showToast(result.message || ('更新失败 (HTTP ' + response.status + ')'), 'error');
                 confirmBtn.innerHTML = originalBtnContent;
                 confirmBtn.disabled = false;
             }
         } catch (error) {
+            if (error && error.message === 'AUTH_EXPIRED') return;
             console.error('更新支付记录失败:', error);
             showToast('更新时发生错误', 'error');
             confirmBtn.innerHTML = originalBtnContent;
@@ -2527,18 +2639,19 @@ const lunarBiz = {
         const modal = document.getElementById('editPaymentModal');
         if (modal) {
             modal.remove();
-            document.body.classList.remove('overflow-hidden');
+            syncBodyScrollLock();
         }
     };
 
     async function toggleSubscriptionStatus(e) {
-      const id = e.target.dataset.id || e.target.parentElement.dataset.id;
-      const action = e.target.dataset.action || e.target.parentElement.dataset.action;
+      const button = e.target.closest('button') || e.target;
+      const id = button && button.dataset.id;
+      const action = button && button.dataset.action;
+      if (!id) return;
       const isActivate = action === 'activate';
 
       if (!isActivate && !confirm('确定要停用此订阅吗？停用后将不再收到到期提醒。')) return;
 
-      const button = e.target.tagName === 'BUTTON' ? e.target : e.target.parentElement;
       const originalContent = button.innerHTML;
       button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>' + (isActivate ? '启用中...' : '停用中...');
       button.disabled = true;
@@ -2564,23 +2677,44 @@ const lunarBiz = {
           showToast((isActivate ? '启用' : '停用') + '成功', 'success');
           renderSubscriptionTable();
         } else {
-          const error = await response.json();
-          showToast((isActivate ? '启用' : '停用') + '失败: ' + (error.message || '未知错误'), 'error');
+          const error = await response.json().catch(() => ({}));
+          showToast((isActivate ? '启用' : '停用') + '失败: ' + (error.message || ('HTTP ' + response.status)), 'error');
           button.innerHTML = originalContent;
           button.disabled = false;
         }
       } catch (error) {
+        if (error && error.message === 'AUTH_EXPIRED') return;
         console.error((isActivate ? '启用' : '停用') + '订阅失败:', error);
         showToast((isActivate ? '启用' : '停用') + '失败，请稍后再试', 'error');
         button.innerHTML = originalContent;
         button.disabled = false;
       }
     }
+
+    function syncEndOfMonthState() {
+      const useLunarEl = document.getElementById('useLunar');
+      const endOfMonthEl = document.getElementById('endOfMonth');
+      if (!endOfMonthEl) return;
+      if (useLunarEl && useLunarEl.checked) {
+        endOfMonthEl.checked = false;
+        endOfMonthEl.disabled = true;
+      } else {
+        endOfMonthEl.disabled = false;
+      }
+    }
+
+    function closeSubscriptionModal() {
+      if (window.startDatePicker && typeof window.startDatePicker.hide === 'function') window.startDatePicker.hide();
+      if (window.expiryDatePicker && typeof window.expiryDatePicker.hide === 'function') window.expiryDatePicker.hide();
+      document.getElementById('subscriptionModal').classList.add('hidden');
+      syncBodyScrollLock();
+    }
     
     document.getElementById('addSubscriptionBtn').addEventListener('click', () => {
+      isEditingLoading = false;
       document.getElementById('modalTitle').textContent = '添加新订阅';
       document.getElementById('subscriptionModal').classList.remove('hidden');
-      document.body.classList.add('overflow-hidden'); // 禁止背景滚动
+      syncBodyScrollLock();
 
       document.getElementById('subscriptionForm').reset();
       document.getElementById('currency').value = 'CNY'; // 默认设置为CNY
@@ -2596,6 +2730,11 @@ const lunarBiz = {
       document.getElementById('autoRenew').checked = true;
       const endOfMonthEl = document.getElementById('endOfMonth');
       if (endOfMonthEl) endOfMonthEl.checked = false;
+      syncEndOfMonthState();
+
+      if (window.ReminderRulesEditor) {
+        window.ReminderRulesEditor.setPresets();
+      }
 
       loadLunarPreference();
       calculateExpiryDate();
@@ -2607,13 +2746,15 @@ const lunarBiz = {
      */
     async function cloneSubscription(e) {
       const button = e.target.closest('button') || e.target;
-      const id = button.dataset.id;
+      const id = button && button.dataset.id;
       if (!id) return;
       const original = button.innerHTML;
       button.disabled = true;
       button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+      isEditingLoading = true;
       try {
         const response = await apiFetch('/api/subscriptions/' + id);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
         const subscription = await response.json();
         if (!subscription || !subscription.id) {
           showToast('读取订阅失败', 'error');
@@ -2622,7 +2763,7 @@ const lunarBiz = {
 
         document.getElementById('modalTitle').textContent = '克隆订阅';
         document.getElementById('subscriptionModal').classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        syncBodyScrollLock();
         document.getElementById('subscriptionForm').reset();
         clearFieldErrors();
 
@@ -2648,16 +2789,19 @@ const lunarBiz = {
         document.getElementById('useLunar').checked = !!subscription.useLunar;
         const endOfMonthEl = document.getElementById('endOfMonth');
         if (endOfMonthEl) endOfMonthEl.checked = !!subscription.endOfMonth && !subscription.useLunar;
+        syncEndOfMonthState();
 
         let rules = Array.isArray(subscription.reminderRules) ? subscription.reminderRules : null;
-        if (!rules || rules.length === 0) {
+        if (!rules) {
           try {
             const rr = await apiFetch('/api/subscriptions/' + id + '/reminders');
-            const body = await rr.json();
-            if (body && Array.isArray(body.rules)) rules = body.rules;
+            if (rr.ok) {
+              const body = await rr.json();
+              if (body && Array.isArray(body.rules)) rules = body.rules;
+            }
           } catch (_) { /* ignore */ }
         }
-        if (rules && rules.length > 0) {
+        if (Array.isArray(rules) && rules.length > 0) {
           const cloned = rules.map(function (r) {
             return Object.assign({}, r, {
               id: (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('r-' + Math.random().toString(36).slice(2))
@@ -2667,14 +2811,24 @@ const lunarBiz = {
           if (typeof window.__setReminderRules === 'function') {
             window.__setReminderRules(cloned);
           }
+        } else {
+          window.__pendingReminderRules = [];
+          if (window.ReminderRulesEditor) {
+            window.ReminderRulesEditor.clear();
+          }
         }
 
+        loadLunarPreference();
         setupModalEventListeners();
+        updateLunarDisplay('startDate', 'startDateLunar');
+        updateLunarDisplay('expiryDate', 'expiryDateLunar');
         showToast('已填入克隆内容，确认后保存为新订阅', 'info', 3500);
       } catch (err) {
+        if (err && err.message === 'AUTH_EXPIRED') return;
         console.error('克隆失败:', err);
         showToast('克隆失败，请稍后再试', 'error');
       } finally {
+        isEditingLoading = false;
         button.disabled = false;
         button.innerHTML = original;
       }
@@ -2683,8 +2837,6 @@ const lunarBiz = {
     // 自定义日期选择器功能
     class CustomDatePicker {
       constructor(inputId, pickerId, calendarId, monthId, yearId, prevBtnId, nextBtnId) {
-        console.log('CustomDatePicker 构造函数:', { inputId, pickerId, calendarId, monthId, yearId, prevBtnId, nextBtnId });
-        
         this.input = document.getElementById(inputId);
         this.picker = document.getElementById(pickerId);
         this.calendar = document.getElementById(calendarId);
@@ -2704,17 +2856,8 @@ const lunarBiz = {
         this.yearRangeElement = document.getElementById(pickerId.replace('Picker', 'YearRange'));
         this.yearGrid = document.getElementById(pickerId.replace('Picker', 'YearGrid'));
         
-        console.log('找到的元素:', {
-          input: !!this.input,
-          picker: !!this.picker,
-          calendar: !!this.calendar,
-          monthElement: !!this.monthElement,
-          yearElement: !!this.yearElement,
-          prevBtn: !!this.prevBtn,
-          nextBtn: !!this.nextBtn
-        });
-        
-        this.currentDate = new Date();
+        const todayParts = parseCalendarDateParts(getTodayDateStringInTimezone(globalTimezone));
+        this.currentDate = todayParts ? new Date(todayParts.year, todayParts.month - 1, 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
         this.selectedDate = null;
         this.currentView = 'calendar'; // 'calendar', 'month', 'year'
         this.yearDecade = Math.floor(this.currentDate.getFullYear() / 10) * 10;
@@ -2723,11 +2866,8 @@ const lunarBiz = {
       }
       
       init() {
-        console.log('初始化日期选择器，输入框:', !!this.input, '选择器:', !!this.picker);
-        
         // 绑定基本事件
         if (this.input) {
-          // 移除之前的事件监听器（如果存在）
           this.input.removeEventListener('click', this._forceShowHandler);
           this._forceShowHandler = () => this.forceShow();
           this.input.addEventListener('click', this._forceShowHandler);
@@ -2830,7 +2970,6 @@ const lunarBiz = {
         }
         this._outsideClickHandler = (e) => {
           if (this.picker && !this.picker.contains(e.target) && !this.input.contains(e.target)) {
-            console.log('点击外部，隐藏日期选择器');
             this.hide();
           }
         };
@@ -2843,33 +2982,21 @@ const lunarBiz = {
       }
       
       toggle() {
-        console.log('toggle 被调用');
-        console.log('picker 元素:', this.picker);
-        console.log('picker 类名:', this.picker ? this.picker.className : 'null');
-        console.log('是否包含 hidden:', this.picker ? this.picker.classList.contains('hidden') : 'null');
-        
         if (this.picker && this.picker.classList.contains('hidden')) {
-          console.log('显示日期选择器');
           this.show();
         } else {
-          console.log('隐藏日期选择器');
           this.hide();
         }
       }
       
       // 强制显示日期选择器
       forceShow() {
-        console.log('forceShow 被调用');
         if (this.picker) {
-          // 确保选择器显示
+          this.syncFromInputValue({ silent: true });
           this.picker.classList.remove('hidden');
-          // 重置到日历视图
           this.currentView = 'calendar';
           this.hideAllViews();
           this.render();
-          console.log('日期选择器已显示');
-        } else {
-          console.error('日期选择器元素不存在');
         }
       }
       
@@ -2887,19 +3014,21 @@ const lunarBiz = {
       }
       
       previousMonth() {
-        this.currentDate.setMonth(this.currentDate.getMonth() - 1);
+        // 固定用 1 号切月，避免 29/30/31 号切到 2 月时发生溢出跳月
+        this.currentDate = new Date(this.currentDate.getFullYear(), this.currentDate.getMonth() - 1, 1);
+        this.yearDecade = Math.floor(this.currentDate.getFullYear() / 10) * 10;
         this.render();
       }
       
       nextMonth() {
-        this.currentDate.setMonth(this.currentDate.getMonth() + 1);
+        this.currentDate = new Date(this.currentDate.getFullYear(), this.currentDate.getMonth() + 1, 1);
+        this.yearDecade = Math.floor(this.currentDate.getFullYear() / 10) * 10;
         this.render();
       }
       
       selectDate(date) {
         this.selectedDate = date;
         if (this.input) {
-          // 使用本地时间格式化，避免时区问题
           const year = date.getFullYear();
           const month = String(date.getMonth() + 1).padStart(2, '0');
           const day = String(date.getDate()).padStart(2, '0');
@@ -2947,11 +3076,14 @@ const lunarBiz = {
 
         this.input.value = normalized;
         this.selectedDate = parsed;
-        this.currentDate = new Date(parsed);
+        this.currentDate = new Date(year, month - 1, 1);
+        this.yearDecade = Math.floor(year / 10) * 10;
         this.render();
 
-        const event = new Event('change', { bubbles: false });
-        this.input.dispatchEvent(event);
+        if (!silent) {
+          const event = new Event('change', { bubbles: false });
+          this.input.dispatchEvent(event);
+        }
       }
       
       render() {
@@ -2969,9 +3101,9 @@ const lunarBiz = {
         
         // 获取当月第一天和最后一天
         const firstDay = new Date(year, month, 1);
-        const lastDay = new Date(year, month + 1, 0);
         const startDate = new Date(firstDay);
         startDate.setDate(startDate.getDate() - firstDay.getDay());
+        const todayParts = parseCalendarDateParts(getTodayDateStringInTimezone(globalTimezone));
         
         // 生成日历网格
         for (let i = 0; i < 42; i++) {
@@ -2986,9 +3118,13 @@ const lunarBiz = {
             dayElement.classList.add('other-month');
           }
           
-          // 判断是否是今天
-          const today = new Date();
-          if (date.toDateString() === today.toDateString()) {
+          // 按系统配置时区判断是否是今天
+          if (
+            todayParts &&
+            date.getFullYear() === todayParts.year &&
+            date.getMonth() + 1 === todayParts.month &&
+            date.getDate() === todayParts.day
+          ) {
             dayElement.classList.add('today');
           }
           
@@ -3003,10 +3139,8 @@ const lunarBiz = {
             const lunar = lunarCalendar.solar2lunar(date.getFullYear(), date.getMonth() + 1, date.getDate());
             if (lunar) {
               if (lunar.day === 1) {
-                // 初一，只显示月份
                 lunarText = lunar.isLeap ? '闰' + lunar.monthStr.replace('闰', '') : lunar.monthStr;
               } else {
-                // 不是初一，显示日
                 lunarText = lunar.dayStr;
               }
             }
@@ -3016,7 +3150,7 @@ const lunarBiz = {
           
           dayElement.innerHTML =
             '<div>' + date.getDate() + '</div>' +
-            '<div class="lunar-text">' + lunarText + '</div>';
+            '<div class="lunar-text">' + escapeHtml(lunarText) + '</div>';
           
           dayElement.addEventListener('click', () => this.selectDate(date));
           
@@ -3030,7 +3164,6 @@ const lunarBiz = {
         this.hideAllViews();
         if (this.monthPicker) {
           this.monthPicker.classList.remove('hidden');
-          // 高亮当前月份
           const monthOptions = this.monthPicker.querySelectorAll('.month-option');
           monthOptions.forEach((option, index) => {
             option.classList.remove('selected');
@@ -3044,6 +3177,7 @@ const lunarBiz = {
       // 显示年份选择器
       showYearPicker() {
         this.currentView = 'year';
+        this.yearDecade = Math.floor(this.currentDate.getFullYear() / 10) * 10;
         this.hideAllViews();
         if (this.yearPicker) {
           this.yearPicker.classList.remove('hidden');
@@ -3062,18 +3196,18 @@ const lunarBiz = {
       hideAllViews() {
         if (this.monthPicker) this.monthPicker.classList.add('hidden');
         if (this.yearPicker) this.yearPicker.classList.add('hidden');
-        // 注意：不隐藏日历视图，因为它是主视图
       }
       
       // 选择月份
       selectMonth(month) {
-        this.currentDate.setMonth(month);
+        this.currentDate = new Date(this.currentDate.getFullYear(), month, 1);
         this.showCalendar();
       }
       
       // 选择年份
       selectYear(year) {
-        this.currentDate.setFullYear(year);
+        this.currentDate = new Date(year, this.currentDate.getMonth(), 1);
+        this.yearDecade = Math.floor(year / 10) * 10;
         this.showCalendar();
       }
       
@@ -3096,13 +3230,9 @@ const lunarBiz = {
         const startYear = this.yearDecade;
         const endYear = this.yearDecade + 9;
         
-        // 更新年份范围显示
         this.yearRangeElement.textContent = startYear + '-' + endYear;
-        
-        // 清空年份网格
         this.yearGrid.innerHTML = '';
         
-        // 生成年份按钮
         for (let year = startYear; year <= endYear; year++) {
           const yearBtn = document.createElement('button');
           yearBtn.type = 'button';
@@ -3114,7 +3244,6 @@ const lunarBiz = {
             yearBtn.classList.add('bg-indigo-100', 'text-indigo-600');
           }
           
-          // 限制年份范围 1900-2100
           if (year < 1900 || year > 2100) {
             yearBtn.disabled = true;
             yearBtn.classList.add('opacity-50', 'cursor-not-allowed');
@@ -3126,7 +3255,8 @@ const lunarBiz = {
         }
       }     
       goToToday() {
-        this.currentDate = new Date();
+        const todayParts = parseCalendarDateParts(getTodayDateStringInTimezone(globalTimezone));
+        this.currentDate = todayParts ? new Date(todayParts.year, todayParts.month - 1, 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
         this.yearDecade = Math.floor(this.currentDate.getFullYear() / 10) * 10;
         this.showCalendar();
       }
@@ -3197,28 +3327,40 @@ const lunarBiz = {
       
       if (!input || !list) return;
 
+      // 将最新选项挂到元素上，避免异步刷新后事件监听器仍读取旧闭包
+      list._dropdownOptions = Array.isArray(options) ? options : [];
+
       function renderItems(filter) {
-        const filtered = filter ? options.filter(o => o.includes(filter)) : options;
-        list.innerHTML = filtered.map(opt => 
-          '<div class="dropdown-item">' + opt + '</div>'
-        ).join('');
+        const currentOptions = Array.isArray(list._dropdownOptions) ? list._dropdownOptions : [];
+        const q = filter ? String(filter).toLowerCase() : '';
+        const filtered = q
+          ? currentOptions.filter(o => String(o).toLowerCase().includes(q))
+          : currentOptions;
+        list.innerHTML = '';
+        filtered.forEach(opt => {
+          const item = document.createElement('div');
+          item.className = 'dropdown-item';
+          item.textContent = String(opt);
+          list.appendChild(item);
+        });
+        return filtered.length;
       }
-      renderItems('');
+      renderItems(input.value.trim());
 
       if (!input.dataset.dropdownBound) {
         input.dataset.dropdownBound = 'true';
         const showList = (e) => {
           e.stopPropagation();
           document.querySelectorAll('.custom-dropdown-list').forEach(el => el.classList.remove('show'));
-          renderItems(input.value.trim());
-          list.classList.add('show');
+          const count = renderItems(input.value.trim());
+          list.classList.toggle('show', count > 0);
         };
 
         input.addEventListener('focus', showList);
         input.addEventListener('click', showList);
         input.addEventListener('input', () => {
-          renderItems(input.value.trim());
-          if (!list.classList.contains('show')) list.classList.add('show');
+          const count = renderItems(input.value.trim());
+          list.classList.toggle('show', count > 0);
         });
 
         list.addEventListener('click', (e) => {
@@ -3247,13 +3389,16 @@ const lunarBiz = {
       const cancelBtn = document.getElementById('cancelBtn');
       
       initCustomDropdown('customType', 'customTypeDropdown', TYPE_OPTIONS); // 初始化自定义下拉菜单
-      fetch('/api/categories').then(r => r.json()).then(data => {
-        const saved = (data && data.categories) || [];
-        const merged = [...new Set([...saved, ...CATEGORY_OPTIONS])];
-        initCustomDropdown('category', 'categoryDropdown', merged);
-      }).catch(() => {
-        initCustomDropdown('category', 'categoryDropdown', CATEGORY_OPTIONS);
-      });    
+      fetch('/api/categories', { credentials: 'same-origin' })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          const saved = (data && data.categories) || [];
+          const merged = [...new Set([...saved, ...CATEGORY_OPTIONS])];
+          initCustomDropdown('category', 'categoryDropdown', merged);
+        })
+        .catch(() => {
+          initCustomDropdown('category', 'categoryDropdown', CATEGORY_OPTIONS);
+        });    
       
       if (calculateExpiryBtn && !calculateExpiryBtn.dataset.bound) {
         calculateExpiryBtn.dataset.bound = 'true';
@@ -3262,13 +3407,7 @@ const lunarBiz = {
       if (useLunar && !useLunar.dataset.bound) {
         useLunar.dataset.bound = 'true';
         useLunar.addEventListener('change', function () {
-          const endOfMonthEl = document.getElementById('endOfMonth');
-          if (endOfMonthEl && useLunar.checked) {
-            endOfMonthEl.checked = false;
-            endOfMonthEl.disabled = true;
-          } else if (endOfMonthEl) {
-            endOfMonthEl.disabled = false;
-          }
+          syncEndOfMonthState();
           calculateExpiryDate();
         });
       }
@@ -3292,140 +3431,125 @@ const lunarBiz = {
         showLunar.dataset.bound = 'true';
         showLunar.addEventListener('change', toggleLunarDisplay);
       }
-      if (startDate && !startDate.dataset.bound) {
-        startDate.dataset.bound = 'true';
+      if (startDate && !startDate.dataset.lunarBound) {
+        startDate.dataset.lunarBound = 'true';
         startDate.addEventListener('change', () => updateLunarDisplay('startDate', 'startDateLunar'));
       }
-      if (expiryDate && !expiryDate.dataset.bound) {
-        expiryDate.dataset.bound = 'true';
+      if (expiryDate && !expiryDate.dataset.lunarBound) {
+        expiryDate.dataset.lunarBound = 'true';
         expiryDate.addEventListener('change', () => updateLunarDisplay('expiryDate', 'expiryDateLunar'));
       }
       if (cancelBtn && !cancelBtn.dataset.bound) {
         cancelBtn.dataset.bound = 'true';
-        cancelBtn.addEventListener('click', () => {
-          document.getElementById('subscriptionModal').classList.add('hidden');
-          document.body.classList.remove('overflow-hidden'); // 恢复背景滚动
-        });
+        cancelBtn.addEventListener('click', closeSubscriptionModal);
       }
 
       ['startDate', 'periodValue', 'periodUnit'].forEach(id => {
         const element = document.getElementById(id);
-        if (element && !element.dataset.bound) {
-          element.dataset.bound = 'true';
+        if (element && !element.dataset.calcBound) {
+          element.dataset.calcBound = 'true';
           element.addEventListener('change', calculateExpiryDate);
         }
       });
-      // 初始化日期选择器
+      // 初始化或同步日期选择器（同步复用，避免 setTimeout 竞态泄漏）
       try {
-        if (window.startDatePicker && typeof window.startDatePicker.destroy === 'function') window.startDatePicker.destroy();
-        if (window.expiryDatePicker && typeof window.expiryDatePicker.destroy === 'function') window.expiryDatePicker.destroy();
-        
-        window.startDatePicker = null;
-        window.expiryDatePicker = null;
-        
-        setTimeout(() => {
+        if (!window.startDatePicker) {
           window.startDatePicker = new CustomDatePicker(
             'startDate', 'startDatePicker', 'startDateCalendar', 
             'startDateMonth', 'startDateYear', 'startDatePrevMonth', 'startDateNextMonth'
           );
+        } else {
+          window.startDatePicker.hide();
+          window.startDatePicker.syncFromInputValue({ silent: true });
+        }
+        if (!window.expiryDatePicker) {
           window.expiryDatePicker = new CustomDatePicker(
             'expiryDate', 'expiryDatePicker', 'expiryDateCalendar', 
             'expiryDateMonth', 'expiryDateYear', 'expiryDatePrevMonth', 'expiryDateNextMonth'
           );
-        }, 50);
+        } else {
+          window.expiryDatePicker.hide();
+          window.expiryDatePicker.syncFromInputValue({ silent: true });
+        }
       } catch (error) {
         console.error('初始化日期选择器失败:', error);
       }
     }
 
-	// 在 script 标签顶部定义全局变量
-  let isEditingLoading = false;
-  const debugLog = (...args) => {
-    if (window.DEBUG_LOGS === true) console.log(...args);
-  };
-    // 3. 新增修改， calculateExpiryDate 函数，支持农历周期推算     
-	function calculateExpiryDate() {
-    if (isEditingLoading) return;
+    let isEditingLoading = false;
+    let editModalReqSeq = 0;
+    const debugLog = (...args) => {
+      if (window.DEBUG_LOGS === true) console.log(...args);
+    };
 
-	  const startDate = document.getElementById('startDate').value;
-	  const periodValue = parseInt(document.getElementById('periodValue').value);
-	  const periodUnit = document.getElementById('periodUnit').value;
-	  const useLunar = document.getElementById('useLunar').checked;
+    function calculateExpiryDate() {
+      if (isEditingLoading) return;
 
-	  if (!startDate || !periodValue || !periodUnit) {
-		return;
-	  }
+      const startDateStr = normalizeDateString(document.getElementById('startDate').value);
+      const periodValue = parseInt(document.getElementById('periodValue').value, 10);
+      const periodUnit = document.getElementById('periodUnit').value;
+      const useLunar = document.getElementById('useLunar').checked;
 
-	  if (useLunar) {
-		// 农历推算
-		const start = new Date(startDate);
-		const lunar = lunarCalendar.solar2lunar(start.getFullYear(), start.getMonth() + 1, start.getDate());
-		let nextLunar = addLunarPeriod(lunar, periodValue, periodUnit);
-		const solar = lunar2solar(nextLunar);
-		
-		// 使用与公历相同的方式创建日期  
-		const expiry = new Date(startDate); // 从原始日期开始  
-		expiry.setFullYear(solar.year);  
-		expiry.setMonth(solar.month - 1);  
-		expiry.setDate(solar.day);  
-		document.getElementById('expiryDate').value = expiry.getFullYear() + '-' + String(expiry.getMonth() + 1).padStart(2, '0') + '-' + String(expiry.getDate()).padStart(2, '0');
-		debugLog('start:', start);
-		debugLog('nextLunar:', nextLunar);
-		debugLog('expiry:', expiry);
-		debugLog('expiryDate:', document.getElementById('expiryDate').value);
-		
-		debugLog('solar from lunar2solar:', solar);  
-		debugLog('solar.year:', solar.year, 'solar.month:', solar.month, 'solar.day:', solar.day);
-		debugLog('expiry.getTime():', expiry.getTime());  
-		debugLog('expiry.toString():', expiry.toString());
-		
-		
-	  } else {
-		// 公历推算（支持「每月最后一天」）
-		const start = new Date(startDate);
-		const endOfMonthEl = document.getElementById('endOfMonth');
-		const endOfMonth = endOfMonthEl && endOfMonthEl.checked;
-		let expiry = new Date(start);
-		if (periodUnit === 'day') {
-		  expiry.setDate(start.getDate() + periodValue);
-		} else if (periodUnit === 'month') {
-		  if (endOfMonth) {
-		    expiry = new Date(start.getFullYear(), start.getMonth() + periodValue + 1, 0);
-		  } else {
-		    expiry.setMonth(start.getMonth() + periodValue);
-		  }
-		} else if (periodUnit === 'year') {
-		  expiry.setFullYear(start.getFullYear() + periodValue);
-		}
-		document.getElementById('expiryDate').value = expiry.getFullYear() + '-' + String(expiry.getMonth() + 1).padStart(2, '0') + '-' + String(expiry.getDate()).padStart(2, '0');
-		debugLog('start:', start);
-		debugLog('expiry:', expiry);
-		debugLog('expiryDate:', document.getElementById('expiryDate').value);
-	  }
+      if (!startDateStr || !Number.isFinite(periodValue) || periodValue < 1 || !periodUnit) {
+        return;
+      }
 
-	  // 更新农历显示
-	  updateLunarDisplay('startDate', 'startDateLunar');
-	  updateLunarDisplay('expiryDate', 'expiryDateLunar');
-	}
-    
-    document.getElementById('closeModal').addEventListener('click', () => {
-      document.getElementById('subscriptionModal').classList.add('hidden');
-      document.body.classList.remove('overflow-hidden');
-    });
+      const startParts = parseCalendarDateParts(startDateStr);
+      if (!startParts) return;
 
-    // ESC 键关闭模态框
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        const modal = document.getElementById('subscriptionModal');
-        if (!modal.classList.contains('hidden')) {
-          modal.classList.add('hidden');
-          document.body.classList.remove('overflow-hidden');
+      if (useLunar) {
+        const lunar = lunarCalendar.solar2lunar(startParts.year, startParts.month, startParts.day);
+        if (!lunar) {
+          showToast('农历日期超出支持范围（1900-2100年）', 'warning');
           return;
         }
-        // 关闭动态模态框
-        const dynamicModals = document.querySelectorAll('#paymentHistoryModal, #renewFormModal, #editPaymentModal');
-        dynamicModals.forEach(m => m.remove());
-        if (dynamicModals.length) document.body.classList.remove('overflow-hidden');
+        const nextLunar = addLunarPeriod(lunar, periodValue, periodUnit);
+        const solar = nextLunar ? lunar2solar(nextLunar) : null;
+        if (!solar) {
+          showToast('农历推算超出支持范围（1900-2100年）', 'warning');
+          return;
+        }
+        document.getElementById('expiryDate').value =
+          solar.year + '-' + pad2(solar.month) + '-' + pad2(solar.day);
+        debugLog('lunar expiry calculated:', { startParts, nextLunar, solar });
+      } else {
+        const endOfMonthEl = document.getElementById('endOfMonth');
+        const endOfMonth = !!(endOfMonthEl && endOfMonthEl.checked);
+        const nextStr = addCalendarPeriodToDateString(startDateStr, periodValue, periodUnit, { endOfMonth });
+        if (nextStr) {
+          document.getElementById('expiryDate').value = nextStr;
+        }
+        debugLog('solar expiry calculated:', { startDateStr, nextStr, endOfMonth });
+      }
+
+      if (window.expiryDatePicker) {
+        window.expiryDatePicker.syncFromInputValue({ silent: true });
+      }
+
+      updateLunarDisplay('startDate', 'startDateLunar');
+      updateLunarDisplay('expiryDate', 'expiryDateLunar');
+    }
+    
+    document.getElementById('closeModal').addEventListener('click', closeSubscriptionModal);
+
+    // ESC 键仅关闭最顶层模态框，并正确维持背景滚动锁
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (document.getElementById('editPaymentModal')) {
+        window.closeEditPaymentModal();
+        return;
+      }
+      if (document.getElementById('paymentHistoryModal')) {
+        window.closePaymentHistoryModal();
+        return;
+      }
+      if (document.getElementById('renewFormModal')) {
+        window.closeRenewFormModal();
+        return;
+      }
+      const modal = document.getElementById('subscriptionModal');
+      if (modal && !modal.classList.contains('hidden')) {
+        closeSubscriptionModal();
       }
     });
     
@@ -3490,17 +3614,17 @@ const lunarBiz = {
           body: JSON.stringify(subscription)
         });
         
-        const result = await response.json();
+        const result = await response.json().catch(() => ({}));
         
-        if (result.success) {
+        if (response.ok && result.success) {
           showToast((id ? '更新' : '添加') + '订阅成功', 'success');
-          document.getElementById('subscriptionModal').classList.add('hidden');
-          document.body.classList.remove('overflow-hidden'); // 恢复背景滚动
-          loadSubscriptions();
+          closeSubscriptionModal();
+          loadSubscriptions(false);
         } else {
-          showToast((id ? '更新' : '添加') + '订阅失败: ' + (result.message || '未知错误'), 'error');
+          showToast((id ? '更新' : '添加') + '订阅失败: ' + (result.message || ('HTTP ' + response.status)), 'error');
         }
       } catch (error) {
+        if (error && error.message === 'AUTH_EXPIRED') return;
         console.error((id ? '更新' : '添加') + '订阅失败:', error);
         showToast((id ? '更新' : '添加') + '订阅失败，请稍后再试', 'error');
       } finally {
@@ -3509,35 +3633,47 @@ const lunarBiz = {
       }
     });
     
-	    // 新增修改，编辑订阅时回显 useLunar 字段
+    // 编辑订阅：带单调请求序号防并发竞态，直接拉取提醒规则（移除轮询与 MutationObserver）
     async function editSubscription(e) {
       const button = e.target.closest('button');
       const id = button ? button.dataset.id : (e.target.dataset.id || e.target.parentElement.dataset.id);
+      if (!id) return;
+      const reqSeq = ++editModalReqSeq;
       const originalButtonContent = button?.innerHTML;
       if (button) { button.disabled = true; button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; }
+      isEditingLoading = true;
       
       try {
-        const response = await apiFetch('/api/subscriptions/' + id);
+        const [response, remRes] = await Promise.all([
+          apiFetch('/api/subscriptions/' + id),
+          apiFetch('/api/subscriptions/' + id + '/reminders').catch(() => null)
+        ]);
+        if (reqSeq !== editModalReqSeq) return;
+        if (!response.ok) throw new Error('HTTP ' + response.status);
         const subscription = await response.json();
+        const remData = remRes && remRes.ok ? await remRes.json().catch(() => null) : null;
         
-        if (subscription) {
+        if (subscription && subscription.id) {
           document.getElementById('modalTitle').textContent = '编辑订阅';
           document.getElementById('subscriptionId').value = subscription.id;
-          document.getElementById('name').value = subscription.name;
-          document.getElementById('subscriptionMode').value = subscription.subscriptionMode || 'cycle'; // 默认为 cycle
+          document.getElementById('name').value = subscription.name || '';
+          document.getElementById('subscriptionMode').value = subscription.subscriptionMode || 'cycle';
           document.getElementById('customType').value = subscription.customType || '';
           document.getElementById('category').value = subscription.category || '';
           document.getElementById('notes').value = subscription.notes || '';
           document.getElementById('amount').value = subscription.amount !== null && subscription.amount !== undefined ? subscription.amount : '';
-          document.getElementById('currency').value = subscription.currency || 'CNY'; // 默认设置为 CNY
+          document.getElementById('currency').value = subscription.currency || 'CNY';
           document.getElementById('isActive').checked = subscription.isActive !== false;
           document.getElementById('autoRenew').checked = subscription.autoRenew !== false;
           document.getElementById('startDate').value = subscription.startDate ? formatDateInputInTimezone(subscription.startDate, globalTimezone) : '';
           document.getElementById('expiryDate').value = subscription.expiryDate ? formatDateInputInTimezone(subscription.expiryDate, globalTimezone) : '';
           document.getElementById('periodValue').value = subscription.periodValue || 1;
           document.getElementById('periodUnit').value = subscription.periodUnit || 'month';
+          document.getElementById('useLunar').checked = !!subscription.useLunar;
           const endOfMonthEl = document.getElementById('endOfMonth');
           if (endOfMonthEl) endOfMonthEl.checked = !!subscription.endOfMonth && !subscription.useLunar;
+          syncEndOfMonthState();
+
           const reminderUnit = subscription.reminderUnit || (subscription.reminderHours !== undefined ? 'hour' : 'day');
           let reminderValue;
           const reminderHint = document.getElementById('reminderHint');
@@ -3565,43 +3701,45 @@ const lunarBiz = {
               ? '小时级提醒：需保证 Worker 每小时执行；0 表示仅到期时提醒'
               : '0 = 仅在到期时提醒';
           }
-          document.getElementById('useLunar').checked = !!subscription.useLunar;
+
+          if (window.ReminderRulesEditor) {
+            const cachedSub = Array.isArray(subscriptionsCache)
+              ? subscriptionsCache.find(s => s.id === id)
+              : null;
+            const loadedRules = remData && Array.isArray(remData.rules)
+              ? remData.rules
+              : (cachedSub && Array.isArray(cachedSub.reminderRules) ? cachedSub.reminderRules : []);
+            window.ReminderRulesEditor.setRules(loadedRules);
+          }
           
           clearFieldErrors();
           loadLunarPreference();
           document.getElementById('subscriptionModal').classList.remove('hidden');
-          document.body.classList.add('overflow-hidden'); // 禁止背景滚动
+          syncBodyScrollLock();
           
-          // 重要：编辑订阅时也需要重新设置事件监听器
           setupModalEventListeners();
-
-          // 更新农历显示
-          setTimeout(() => {
-            updateLunarDisplay('startDate', 'startDateLunar');
-            updateLunarDisplay('expiryDate', 'expiryDateLunar');
-            // 重要：延迟释放加载锁，等待 DatePicker 初始化触发的 change 事件结束
-            setTimeout(() => {
-                isEditingLoading = false;
-            }, 200);
-          }, 100);
+          updateLunarDisplay('startDate', 'startDateLunar');
+          updateLunarDisplay('expiryDate', 'expiryDateLunar');
         }
       } catch (error) {
+        if (error && error.message === 'AUTH_EXPIRED') return;
         console.error('获取订阅信息失败:', error);
         showToast('获取订阅信息失败', 'error');
-        isEditingLoading = false;
       } finally {
+        isEditingLoading = false;
         if (button) { button.disabled = false; button.innerHTML = originalButtonContent; }
       }
     }
     
     async function deleteSubscription(e) {
-      const id = e.target.dataset.id || e.target.parentElement.dataset.id;
+      const button = e.target.closest('button') || e.target;
+      const id = button && button.dataset.id;
+      if (!id) return;
       
       if (!confirm('确定要删除这个订阅吗？此操作不可恢复。')) {
         return;
       }
       
-      const button = e.target.tagName === 'BUTTON' ? e.target : e.target.parentElement;
       const originalContent = button.innerHTML;
       button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>删除中...';
       button.disabled = true;
@@ -3613,14 +3751,15 @@ const lunarBiz = {
         
         if (response.ok) {
           showToast('删除成功', 'success');
-          loadSubscriptions();
+          loadSubscriptions(false);
         } else {
-          const error = await response.json();
-          showToast('删除失败: ' + (error.message || '未知错误'), 'error');
+          const error = await response.json().catch(() => ({}));
+          showToast('删除失败: ' + (error.message || ('HTTP ' + response.status)), 'error');
           button.innerHTML = originalContent;
           button.disabled = false;
         }
       } catch (error) {
+        if (error && error.message === 'AUTH_EXPIRED') return;
         console.error('删除订阅失败:', error);
         showToast('删除失败，请稍后再试', 'error');
         button.innerHTML = originalContent;
@@ -3629,83 +3768,76 @@ const lunarBiz = {
     }
     
     // 全局时区配置
-    let globalTimezone = 'UTC';
+    let globalTimezone = 'Asia/Shanghai';
     
-    // 检测时区更新
-    function checkTimezoneUpdate() {
-      const lastUpdate = localStorage.getItem('timezoneUpdated');
-      if (lastUpdate) {
-        const updateTime = parseInt(lastUpdate);
-        const currentTime = Date.now();
-        // 如果时区更新发生在最近5秒内，则刷新页面
-        if (currentTime - updateTime < 5000) {
-          localStorage.removeItem('timezoneUpdated');
-          window.location.reload();
-        }
+    // 跨标签页监听系统配置的时区变更事件（替代每 2 秒轮询）
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'timezoneUpdated' && e.newValue) {
+        window.location.reload();
       }
-    }
-    
-    // 页面加载时检查时区更新
-    window.addEventListener('load', () => {
-      checkTimezoneUpdate();
-      loadSubscriptions();
     });
-    
-    // 定期检查时区更新（每2秒检查一次）
-    setInterval(checkTimezoneUpdate, 2000);
 
-    // 实时显示系统时间和时区（前端统一本地时区显示）
+    // 先加载系统配置拿到真实时区，再启动时钟并加载一次订阅列表（避免初始 UTC 闪烁与重复请求）
     async function showSystemTime() {
       try {
         const response = await apiFetch('/api/config');
-        const config = await response.json();
-        window.DEBUG_LOGS = config.DEBUG_LOGS === true;
-        globalTimezone = config.TIMEZONE || 'Asia/Shanghai';
-
-        function formatTimezoneDisplay(tz) {
-          try {
-            const now = new Date();
-            const dtf = new Intl.DateTimeFormat('en-US', {
-              timeZone: tz,
-              hour12: false,
-              year: 'numeric', month: '2-digit', day: '2-digit',
-              hour: '2-digit', minute: '2-digit', second: '2-digit'
-            });
-            const parts = dtf.formatToParts(now);
-            const get = type => Number(parts.find(x => x.type === type).value);
-            const target = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-            const utc = now.getTime();
-            const offset = Math.round((target - utc) / (1000 * 60 * 60));
-            const offsetStr = offset >= 0 ? '+' + offset : offset;
-            const timezoneNames = {
-              'UTC': '世界标准时间',
-              'Asia/Shanghai': '中国标准时间',
-              'Asia/Hong_Kong': '香港时间',
-              'Asia/Taipei': '台北时间',
-              'Asia/Singapore': '新加坡时间',
-              'Asia/Tokyo': '日本时间',
-              'Asia/Seoul': '韩国时间',
-              'America/New_York': '美国东部时间',
-              'America/Los_Angeles': '美国太平洋时间',
-              'America/Chicago': '美国中部时间',
-              'America/Denver': '美国山地时间',
-              'Europe/London': '英国时间',
-              'Europe/Paris': '巴黎时间',
-              'Europe/Berlin': '柏林时间',
-              'Europe/Moscow': '莫斯科时间',
-              'Australia/Sydney': '悉尼时间',
-              'Australia/Melbourne': '墨尔本时间',
-              'Pacific/Auckland': '奥克兰时间'
-            };
-            const timezoneName = timezoneNames[tz] || tz;
-            return `${timezoneName} (UTC${offsetStr})`;
-          } catch (error) {
-            console.error('格式化时区显示失败:', error);
-            return tz;
+        if (response.ok) {
+          const config = await response.json();
+          window.DEBUG_LOGS = config.DEBUG_LOGS === true;
+          if (config && config.TIMEZONE) {
+            globalTimezone = config.TIMEZONE;
           }
         }
+      } catch (e) {
+        if (e && e.message === 'AUTH_EXPIRED') return;
+        console.error('加载系统配置失败:', e);
+      }
 
-        function update() {
+      function formatTimezoneDisplay(tz) {
+        try {
+          const now = new Date();
+          const dtf = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            hour12: false,
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+          });
+          const parts = dtf.formatToParts(now);
+          const get = type => Number(parts.find(x => x.type === type).value);
+          const target = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+          const utc = now.getTime();
+          const offset = Math.round((target - utc) / (1000 * 60 * 60));
+          const offsetStr = offset >= 0 ? '+' + offset : offset;
+          const timezoneNames = {
+            'UTC': '世界标准时间',
+            'Asia/Shanghai': '中国标准时间',
+            'Asia/Hong_Kong': '香港时间',
+            'Asia/Taipei': '台北时间',
+            'Asia/Singapore': '新加坡时间',
+            'Asia/Tokyo': '日本时间',
+            'Asia/Seoul': '韩国时间',
+            'America/New_York': '美国东部时间',
+            'America/Los_Angeles': '美国太平洋时间',
+            'America/Chicago': '美国中部时间',
+            'America/Denver': '美国山地时间',
+            'Europe/London': '英国时间',
+            'Europe/Paris': '巴黎时间',
+            'Europe/Berlin': '柏林时间',
+            'Europe/Moscow': '莫斯科时间',
+            'Australia/Sydney': '悉尼时间',
+            'Australia/Melbourne': '墨尔本时间',
+            'Pacific/Auckland': '奥克兰时间'
+          };
+          const timezoneName = timezoneNames[tz] || tz;
+          return `${timezoneName} (UTC${offsetStr})`;
+        } catch (error) {
+          console.error('格式化时区显示失败:', error);
+          return tz;
+        }
+      }
+
+      function update() {
+        try {
           const now = new Date();
           const timeStr = now.toLocaleString('zh-CN', {
             timeZone: globalTimezone,
@@ -3714,24 +3846,18 @@ const lunarBiz = {
           });
           const tzStr = formatTimezoneDisplay(globalTimezone);
           const el = document.getElementById('systemTimeDisplay');
-          if (el) {
-            el.textContent = `${timeStr}  ${tzStr}`;
-          }
+          if (el) el.textContent = `${timeStr}  ${tzStr}`;
           const mobileEl = document.getElementById('mobileTimeDisplay');
-          if (mobileEl) {
-            mobileEl.textContent = `${timeStr} ${tzStr}`;
-          }
-        }
-
-        update();
-        setInterval(update, 1000);
-        loadSubscriptions();
-      } catch (e) {
-        const el = document.getElementById('systemTimeDisplay');
-        if (el) {
-          el.textContent = new Date().toLocaleString();
+          if (mobileEl) mobileEl.textContent = `${timeStr} ${tzStr}`;
+        } catch (_) {
+          const el = document.getElementById('systemTimeDisplay');
+          if (el) el.textContent = new Date().toLocaleString();
         }
       }
+
+      update();
+      setInterval(update, 1000);
+      loadSubscriptions();
     }
     showSystemTime();
     // --- 新增：移动端菜单控制脚本 ---
@@ -3825,6 +3951,7 @@ const lunarBiz = {
 
       function renderRow(rule) {
         const isAfter = rule.type === 'after_expiry';
+        const isOn = rule.type === 'on_expiry';
         const wrap = document.createElement('div');
         wrap.className = 'flex flex-wrap items-center gap-2 bg-white rounded border border-gray-200 px-2 py-2';
         wrap.dataset.ruleId = rule.id;
@@ -3836,18 +3963,19 @@ const lunarBiz = {
           <select class="rule-type px-2 py-1 text-xs border border-gray-300 rounded bg-white">
             ${RULE_TYPES.map(t => `<option value="${t.value}" ${rule.type === t.value ? 'selected' : ''}>${t.label}</option>`).join('')}
           </select>
-          <input type="number" class="rule-value w-16 px-2 py-1 text-xs border border-gray-300 rounded ${rule.type === 'on_expiry' ? 'opacity-50' : ''}" value="${rule.value}" min="0" ${rule.type === 'on_expiry' ? 'disabled' : ''}>
-          <select class="rule-unit px-2 py-1 text-xs border border-gray-300 rounded bg-white ${rule.type === 'on_expiry' ? 'opacity-50' : ''}" ${rule.type === 'on_expiry' ? 'disabled' : ''}>
-            ${UNITS.map(u => `<option value="${u.value}" ${rule.unit === u.value ? 'selected' : ''}>${u.label}</option>`).join('')}
-          </select>
-          ${isAfter ? `
+          ${!isAfter ? `
+            <input type="number" class="rule-value w-16 px-2 py-1 text-xs border border-gray-300 rounded ${isOn ? 'opacity-50' : ''}" value="${isOn ? 0 : (Number(rule.value) || 0)}" min="0" ${isOn ? 'disabled' : ''}>
+            <select class="rule-unit px-2 py-1 text-xs border border-gray-300 rounded bg-white ${isOn ? 'opacity-50' : ''}" ${isOn ? 'disabled' : ''}>
+              ${UNITS.map(u => `<option value="${u.value}" ${rule.unit === u.value ? 'selected' : ''}>${u.label}</option>`).join('')}
+            </select>
+          ` : `
             <span class="text-xs text-gray-500">每</span>
-            <input type="number" class="rule-repeat-interval w-16 px-2 py-1 text-xs border border-gray-300 rounded" value="${rule.repeatInterval || 24}" min="1">
+            <input type="number" class="rule-repeat-interval w-16 px-2 py-1 text-xs border border-gray-300 rounded" value="${Number(rule.repeatInterval) || 24}" min="1">
             <span class="text-xs text-gray-500">小时直到</span>
             <select class="rule-repeat-until px-2 py-1 text-xs border border-gray-300 rounded bg-white">
               ${REPEAT_UNTIL.map(u => `<option value="${u.value}" ${rule.repeatUntil === u.value ? 'selected' : ''}>${u.label}</option>`).join('')}
             </select>
-          ` : ''}
+          `}
           <button type="button" class="rule-delete ml-auto text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded">
             <i class="fas fa-trash"></i>
           </button>
@@ -3856,7 +3984,12 @@ const lunarBiz = {
         wrap.querySelector('.rule-type').addEventListener('change', () => {
           collect();
           rule.type = wrap.querySelector('.rule-type').value;
-          if (rule.type === 'after_expiry' && rule.repeatInterval == null) rule.repeatInterval = 24;
+          if (rule.type === 'on_expiry') {
+            rule.value = 0;
+          } else if (rule.type === 'after_expiry') {
+            rule.value = 0;
+            if (rule.repeatInterval == null) rule.repeatInterval = 24;
+          }
           render();
         });
         wrap.querySelector('.rule-delete').addEventListener('click', () => {
@@ -3877,8 +4010,12 @@ const lunarBiz = {
           if (!rule) return;
           rule.isEnabled = row.querySelector('.rule-enabled').checked;
           rule.type = row.querySelector('.rule-type').value;
-          rule.value = Math.max(0, Number(row.querySelector('.rule-value').value) || 0);
-          rule.unit = row.querySelector('.rule-unit').value;
+          const valEl = row.querySelector('.rule-value');
+          const unitEl = row.querySelector('.rule-unit');
+          rule.value = rule.type === 'before_expiry' && valEl
+            ? Math.max(0, Number(valEl.value) || 0)
+            : 0;
+          rule.unit = unitEl ? unitEl.value : 'days';
           if (rule.type === 'after_expiry') {
             const ri = row.querySelector('.rule-repeat-interval');
             const ru = row.querySelector('.rule-repeat-until');
@@ -3925,7 +4062,7 @@ const lunarBiz = {
         return collect();
       }
 
-      // 暴露给表单 submit / 克隆逻辑（不再劫持 window.fetch）
+      // 暴露给表单 submit / 编辑 / 克隆逻辑
       window.ReminderRulesEditor = {
         setRules,
         collect,
@@ -3955,59 +4092,6 @@ const lunarBiz = {
         });
         if (presetBtn) presetBtn.addEventListener('click', () => setRules(defaultPresets()));
       });
-
-      // 钩入"新增订阅"按钮：清空 + 默认预设
-      const addSubBtn = document.getElementById('addSubscriptionBtn');
-      if (addSubBtn) {
-        addSubBtn.addEventListener('click', () => {
-          // 延迟一帧让原有 reset 流程跑完
-          setTimeout(() => setRules(defaultPresets()), 0);
-        });
-      }
-    })();
-
-    // 编辑订阅时拉取规则（钩在 editSubscription / subscription detail 加载之后）
-    (function () {
-      const originalEditSubscription = window.editSubscription;
-      // editSubscription 是顶层 async 函数；通过点击事件代理来钩入更稳。
-      // 这里改为：每次在 subscriptionId 字段被填值后异步 GET 规则。
-      const subIdField = document.getElementById('subscriptionId');
-      if (!subIdField) return;
-      const observer = new MutationObserver(() => {
-        const id = subIdField.value;
-        if (!id) return;
-        fetch('/api/subscriptions/' + id + '/reminders', { credentials: 'same-origin' })
-          .then(r => r.ok ? r.json() : null)
-          .then(data => {
-            if (data && Array.isArray(data.rules)) {
-              if (window.ReminderRulesEditor) window.ReminderRulesEditor.setRules(data.rules);
-            }
-          })
-          .catch(() => { /* ignore */ });
-      });
-      // 观察 value 变化（input 元素需要 listen 'input' / 'change'，但我们也用 setInterval 兜底）
-      subIdField.addEventListener('change', () => observer.observe);
-      // 主动轮询：当 modal 不隐藏并且 subscriptionId 有值时同步一次
-      let lastId = '';
-      setInterval(() => {
-        const modal = document.getElementById('subscriptionModal');
-        if (!modal || modal.classList.contains('hidden')) {
-          lastId = '';
-          return;
-        }
-        const id = subIdField.value;
-        if (id && id !== lastId) {
-          lastId = id;
-          fetch('/api/subscriptions/' + id + '/reminders', { credentials: 'same-origin' })
-            .then(r => r.ok ? r.json() : null)
-            .then(data => {
-              if (data && Array.isArray(data.rules) && window.ReminderRulesEditor) {
-                window.ReminderRulesEditor.setRules(data.rules);
-              }
-            })
-            .catch(() => {});
-        }
-      }, 500);
     })();
   </script>
   <script>

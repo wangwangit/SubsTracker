@@ -1,9 +1,21 @@
-import { generateJWT, verifyJWT } from '../../core/auth.js';
+import { generateJWT, verifyJWT, constantTimeEqual } from '../../core/auth.js';
 import { getConfig } from '../../data/config.js';
-import { getCookieValue } from '../utils.js';
+import { getCookieValue, parseJsonObject } from '../utils.js';
 
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_SECONDS = 300; // 5 分钟
+
+function getClientIp(request) {
+  const cfIp = request.headers.get('CF-Connecting-IP');
+  if (cfIp) return cfIp.trim();
+  const xff = request.headers.get('X-Forwarded-For');
+  if (xff) return xff.split(',')[0].trim() || 'unknown';
+  return 'unknown';
+}
+
+function buildAuthCookie(token) {
+  return 'token=' + token + '; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=86400';
+}
 
 async function checkRateLimit(env, ip) {
   const key = `login_attempts:${ip}`;
@@ -25,7 +37,7 @@ async function clearAttempts(env, ip) {
 }
 
 async function handleLogin(request, env) {
-  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+  const ip = getClientIp(request);
 
   if (await checkRateLimit(env, ip)) {
     return new Response(
@@ -34,28 +46,31 @@ async function handleLogin(request, env) {
     );
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch (e) {
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) {
     return new Response(
       JSON.stringify({ success: false, message: '请求格式错误' }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
     );
   }
+  const body = parsed.data;
+  const username = typeof body.username === 'string' ? body.username : '';
+  const password = typeof body.password === 'string' ? body.password : '';
 
   const config = await getConfig(env);
+  const userOk = await constantTimeEqual(username, String(config.ADMIN_USERNAME || ''));
+  const passOk = await constantTimeEqual(password, String(config.ADMIN_PASSWORD || ''));
 
-  if (body.username === config.ADMIN_USERNAME && body.password === config.ADMIN_PASSWORD) {
+  if (userOk && passOk) {
     await clearAttempts(env, ip);
-    const token = await generateJWT(body.username, config.JWT_SECRET);
+    const token = await generateJWT(username, config.JWT_SECRET);
 
     return new Response(
       JSON.stringify({ success: true }),
       {
         headers: {
           'Content-Type': 'application/json',
-          'Set-Cookie': 'token=' + token + '; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=86400'
+          'Set-Cookie': buildAuthCookie(token)
         }
       }
     );
@@ -83,11 +98,13 @@ function handleLogout() {
   });
 }
 
-async function getUserFromRequest(request, env) {
+async function getUserFromRequest(request, env, preloadedConfig = null) {
   const token = getCookieValue(request.headers.get('Cookie'), 'token');
-  const config = await getConfig(env);
-  const user = token ? await verifyJWT(token, config.JWT_SECRET) : null;
+  const config = preloadedConfig || (await getConfig(env));
+  const payload = token ? await verifyJWT(token, config.JWT_SECRET) : null;
+  const user =
+    payload && payload.username === config.ADMIN_USERNAME ? payload : null;
   return { user, config };
 }
 
-export { handleLogin, handleLogout, getUserFromRequest };
+export { handleLogin, handleLogout, getUserFromRequest, buildAuthCookie };

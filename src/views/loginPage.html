@@ -35,10 +35,11 @@
     html.dark .login-box .text-gray-800 { color: #f3f4f6; }
     html.dark .login-box .text-gray-600,
     html.dark .login-box .text-gray-700 { color: #cbd5e1; }
+    html.dark .login-box .text-yellow-700 { color: #fcd34d; }
   </style>
 </head>
-<body class="login-container flex items-center justify-center">
-  <div class="login-box p-8 rounded-xl w-full max-w-md">
+<body class="login-container flex items-center justify-center px-4">
+  <div class="login-box p-6 sm:p-8 rounded-xl w-full max-w-md">
     <div class="text-center mb-8">
       <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-calendar-check mr-2"></i>订阅管理系统</h1>
       <p class="text-gray-600 mt-2">登录管理您的订阅提醒</p>
@@ -49,7 +50,7 @@
         <label for="username" class="block text-sm font-medium text-gray-700 mb-1">
           <i class="fas fa-user mr-2"></i>用户名
         </label>
-        <input type="text" id="username" name="username" required
+        <input type="text" id="username" name="username" autocomplete="username" required
           class="input-field w-full px-4 py-3 rounded-lg text-gray-700 focus:outline-none">
       </div>
       
@@ -57,7 +58,7 @@
         <label for="password" class="block text-sm font-medium text-gray-700 mb-1">
           <i class="fas fa-lock mr-2"></i>密码
         </label>
-        <input type="password" id="password" name="password" required
+        <input type="password" id="password" name="password" autocomplete="current-password" required
           class="input-field w-full px-4 py-3 rounded-lg text-gray-700 focus:outline-none">
       </div>
       
@@ -66,8 +67,8 @@
         <i class="fas fa-sign-in-alt mr-2"></i>登录
       </button>
       
-      <div id="errorMsg" class="text-red-500 text-center" role="alert"></div>
-      <p class="text-xs text-amber-700 text-center mt-3 leading-relaxed">
+      <div id="errorMsg" class="text-red-500 text-center text-sm min-h-5" role="alert"></div>
+      <p class="text-xs text-yellow-700 text-center mt-3 leading-relaxed">
         若仍使用默认账号 <code>admin</code> / <code>password</code>，登录后请立即在「系统配置」修改密码。
       </p>
     </form>
@@ -78,8 +79,10 @@
       e.preventDefault();
       const username = document.getElementById('username').value;
       const password = document.getElementById('password').value;
+      const errorEl = document.getElementById('errorMsg');
+      errorEl.textContent = '';
       
-      const button = e.target.querySelector('button');
+      const button = e.target.querySelector('button[type="submit"]');
       const originalContent = button.innerHTML;
       button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>登录中...';
       button.disabled = true;
@@ -91,17 +94,17 @@
           body: JSON.stringify({ username, password })
         });
         
-        const result = await response.json();
+        const result = await response.json().catch(() => ({}));
         
-        if (result.success) {
+        if (response.ok && result.success) {
           window.location.href = '/admin';
         } else {
-          document.getElementById('errorMsg').textContent = result.message || '用户名或密码错误';
+          errorEl.textContent = result.message || ('登录失败 (HTTP ' + response.status + ')');
           button.innerHTML = originalContent;
           button.disabled = false;
         }
       } catch (error) {
-        document.getElementById('errorMsg').textContent = '发生错误，请稍后再试';
+        errorEl.textContent = '发生错误，请稍后再试';
         button.innerHTML = originalContent;
         button.disabled = false;
       }

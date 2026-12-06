@@ -2,15 +2,25 @@
 /**
  * Gotify 通知渠道（自托管）
  */
-import { ok, fail, errorMessage, stripMarkdown } from './channel.js';
+import { ok, fail, errorMessage, stripMarkdown, fetchWithTimeout, redactSecrets } from './channel.js';
 
 /** @type {import('./channel.js').Channel} */
 export const gotifyChannel = {
   name: 'gotify',
 
   validateConfig(config) {
-    if (!config.GOTIFY_SERVER_URL) return { ok: false, error: '缺少 GOTIFY_SERVER_URL' };
-    if (!config.GOTIFY_APP_TOKEN) return { ok: false, error: '缺少 GOTIFY_APP_TOKEN' };
+    const server = config && config.GOTIFY_SERVER_URL ? String(config.GOTIFY_SERVER_URL).trim() : '';
+    const token = config && config.GOTIFY_APP_TOKEN ? String(config.GOTIFY_APP_TOKEN).trim() : '';
+    if (!server) return { ok: false, error: '缺少 GOTIFY_SERVER_URL' };
+    if (!token) return { ok: false, error: '缺少 GOTIFY_APP_TOKEN' };
+    try {
+      const parsed = new URL(server);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return { ok: false, error: 'GOTIFY_SERVER_URL 必须以 http:// 或 https:// 开头' };
+      }
+    } catch {
+      return { ok: false, error: 'GOTIFY_SERVER_URL 不是合法 URL' };
+    }
     return { ok: true };
   },
 
@@ -18,15 +28,18 @@ export const gotifyChannel = {
     const v = gotifyChannel.validateConfig(config);
     if (!v.ok) return fail('gotify', v.error || '配置无效');
 
-    const url =
-      String(config.GOTIFY_SERVER_URL).replace(/\/+$/, '') +
-      '/message?token=' +
-      encodeURIComponent(String(config.GOTIFY_APP_TOKEN));
+    const base = String(config.GOTIFY_SERVER_URL).trim().replace(/\/+$/, '').replace(/\/message$/i, '');
+    const token = String(config.GOTIFY_APP_TOKEN).trim();
+    const url = `${base}/message`;
 
     try {
-      const r = await fetch(url, {
+      const r = await fetchWithTimeout(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          // 通过请求头传 token，避免出现在 URL 查询串和代理/错误日志中
+          'X-Gotify-Key': token
+        },
         body: JSON.stringify({
           title: payload.title || '通知',
           message: stripMarkdown(payload.content) || '',
@@ -39,7 +52,7 @@ export const gotifyChannel = {
       }
       return ok('gotify');
     } catch (err) {
-      return fail('gotify', errorMessage(err));
+      return fail('gotify', redactSecrets(errorMessage(err), config));
     }
   },
 

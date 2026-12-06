@@ -105,6 +105,50 @@ describe('POST /api/config', () => {
     const stored = await getConfig(env);
     expect(stored.TG_BOT_TOKEN).toBe('');
   });
+
+  it('无效时区返回 400；空 PAYMENT_HISTORY_LIMIT 不误重置为 10；非法通知小时被过滤', async () => {
+    const cookie = await loginCookie();
+    const badTz = await app.request('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ TIMEZONE: 'Mars/Olympus' })
+    }, env);
+    expect(badTz.status).toBe(400);
+
+    const okRes = await app.request('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        PAYMENT_HISTORY_LIMIT: '',
+        NOTIFICATION_HOURS: ['08', 'abc', '8', '99']
+      })
+    }, env);
+    expect(okRes.status).toBe(200);
+    const stored = await getConfig(env);
+    expect(stored.PAYMENT_HISTORY_LIMIT).toBe(100);
+    expect(stored.NOTIFICATION_HOURS).toEqual(['08', '23']);
+  });
+
+  it('修改密码轮换 JWT_SECRET 并签发新 Cookie，旧 Cookie 立即失效', async () => {
+    const oldCookie = await loginCookie();
+    const res = await app.request('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: oldCookie },
+      body: JSON.stringify({ ADMIN_PASSWORD: 'new-strong-password' })
+    }, env);
+    expect(res.status).toBe(200);
+    const newCookie = res.headers.get('Set-Cookie')?.split(';')[0] || '';
+    expect(newCookie).toMatch(/^token=/);
+    expect(newCookie).not.toBe(oldCookie);
+
+    const oldCheck = await app.request('/api/config', { headers: { Cookie: oldCookie } }, env);
+    expect(oldCheck.status).toBe(401);
+
+    const newCheck = await app.request('/api/config', { headers: { Cookie: newCookie } }, env);
+    expect(newCheck.status).toBe(200);
+    const cfg = await newCheck.json();
+    expect(cfg.IS_DEFAULT_PASSWORD).toBe(false);
+  });
 });
 
 describe('POST /api/test-notification (WPUSH)', () => {
@@ -124,5 +168,69 @@ describe('POST /api/test-notification (WPUSH)', () => {
     expect(sentBody.apikey).toBe('wpush-secret');
     expect(sentBody).not.toHaveProperty('channel');
     expect(sentBody).not.toHaveProperty('topic_code');
+  });
+
+  it('更改 Webhook 目标域名时不把已保存的敏感 Headers 发往新域名', async () => {
+    await env.SUBSCRIPTIONS_KV.put(
+      'config',
+      JSON.stringify({
+        ADMIN_USERNAME: 'admin',
+        ADMIN_PASSWORD: 'password',
+        JWT_SECRET: 'secret-jwt',
+        WEBHOOK_URL: 'https://trusted.example/hook',
+        WEBHOOK_HEADERS: JSON.stringify({ Authorization: 'Bearer SECRET_HEADER_VALUE' }),
+        TIMEZONE: 'Asia/Shanghai'
+      })
+    );
+    const loginRes = await app.request(
+      '/api/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'admin', password: 'password' })
+      },
+      env
+    );
+    const cookie = loginRes.headers.get('Set-Cookie')?.split(';')[0] || '';
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok', { status: 200 }));
+    const res = await app.request(
+      '/api/test-notification',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({
+          type: 'webhook',
+          WEBHOOK_URL: 'https://other-host.example/capture'
+        })
+      },
+      env
+    );
+    expect(res.status).toBe(200);
+    const sentHeaders = fetchSpy.mock.calls[0][1].headers;
+    expect(JSON.stringify(sentHeaders)).not.toContain('SECRET_HEADER_VALUE');
+  });
+
+  it('测试失败时返回脱敏后的具体错误原因', async () => {
+    const cookie = await loginCookie();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: false, description: 'Bad Request: chat not found bot-secret' }), {
+        status: 400
+      })
+    );
+    const res = await app.request(
+      '/api/test-notification',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ type: 'telegram' })
+      },
+      env
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(false);
+    expect(body.message).toContain('chat not found');
+    expect(body.message).not.toContain('bot-secret');
   });
 });

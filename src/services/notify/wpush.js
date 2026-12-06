@@ -11,7 +11,7 @@
  * - WPUSH_CHANNEL    可选推送渠道（wechat/app/sms/mail/webhook/dingtalk/feishu/wechat_work/clawbot/qqbot）
  * - WPUSH_TOPIC_CODE 可选 Topic 广播编码
  */
-import { ok, fail, errorMessage } from './channel.js';
+import { ok, fail, errorMessage, fetchWithTimeout, redactSecrets } from './channel.js';
 
 /** @type {import('./channel.js').Channel} */
 export const wpushChannel = {
@@ -42,7 +42,7 @@ export const wpushChannel = {
     }
 
     try {
-      const r = await fetch('https://api.wpush.cn/api/v1/send', {
+      const r = await fetchWithTimeout('https://api.wpush.cn/api/v1/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
@@ -50,13 +50,12 @@ export const wpushChannel = {
       const result = await r.json().catch(() => ({}));
       // 第三方响应可能回显 apikey；dispatch 会把 raw/error 写入通知日志。
       const responseCode = typeof result?.code === 'number' ? result.code : null;
-      const diagnostic = { httpStatus: r.status, code: responseCode };
+      const diagnostic = { httpStatus: r.status ?? '?', code: responseCode };
       return r.ok && responseCode === 0
         ? ok('wpush', diagnostic)
-        : fail('wpush', `WPUSH 返回 HTTP ${r.status}，code=${responseCode ?? '未知'}`, diagnostic);
+        : fail('wpush', `WPUSH 返回 HTTP ${r.status ?? '?'}，code=${responseCode ?? '未知'}`, diagnostic);
     } catch (err) {
-      const apiKey = String(config.WPUSH_APIKEY).trim();
-      return fail('wpush', errorMessage(err).replaceAll(apiKey, '[REDACTED]'));
+      return fail('wpush', redactSecrets(errorMessage(err), config));
     }
   },
 

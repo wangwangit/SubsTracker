@@ -18,39 +18,84 @@ import {
   getExpenseByType,
   getExpenseByCategory
 } from '../../core/currency.js';
-import { getCurrentTimeInTimezone, MS_PER_DAY } from '../../core/time.js';
+import { getCurrentTimeInTimezone, getDaysBetween } from '../../core/time.js';
 import * as schedulerLogsRepo from '../../data/scheduler-logs.repo.js';
+
+/**
+ * 从调度日志条目提取渠道发送统计（兼容 extra.channelResults 与老结构 sendResult）。
+ *
+ * @param {any} entry
+ * @returns {{ attempted: number, successCount: number, failedCount: number }}
+ */
+function deriveSendResult(entry) {
+  if (entry && entry.sendResult && typeof entry.sendResult === 'object') {
+    return {
+      attempted: Number(entry.sendResult.attempted) || 0,
+      successCount: Number(entry.sendResult.successCount) || 0,
+      failedCount: Number(entry.sendResult.failedCount) || 0
+    };
+  }
+  const cr = entry && entry.extra && entry.extra.channelResults;
+  if (cr && typeof cr === 'object' && !Array.isArray(cr)) {
+    const results = Object.values(cr);
+    const successCount = results.filter(Boolean).length;
+    const failedCount = results.length - successCount;
+    return {
+      attempted: results.length,
+      successCount,
+      failedCount
+    };
+  }
+  const sentCount = Number(entry && entry.sentCount) || 0;
+  return {
+    attempted: sentCount,
+    successCount: sentCount,
+    failedCount: 0
+  };
+}
+
+/**
+ * 将 scheduler-logs.repo 的原始条目规范化为前后端统一结构（同时保留原始字段与兼容字段）。
+ *
+ * @param {any} entry
+ */
+function normalizeSchedulerEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const sendResult = deriveSendResult(entry);
+  const sentCount = Number(entry.sentCount) || 0;
+  return {
+    ...entry,
+    lastRunAt: entry.lastRunAt || entry.startedAt || entry.finishedAt || null,
+    timezone: entry.timezone || 'UTC',
+    currentHour: entry.currentHour,
+    configuredHours: Array.isArray(entry.configuredHours) ? entry.configuredHours : [],
+    shouldNotifyThisHour: entry.inWindow !== undefined ? !!entry.inWindow : !!entry.shouldNotifyThisHour,
+    checkedSubscriptions: entry.checkedCount ?? entry.checkedSubscriptions ?? 0,
+    activeSubscriptions: entry.checkedCount ?? entry.activeSubscriptions ?? 0,
+    expiringMatched: entry.matchedCount ?? entry.expiringMatched ?? 0,
+    dedupeSkipped: entry.dedupedCount ?? entry.dedupeSkipped ?? 0,
+    updatedSubscriptions: entry.autoRenewedCount ?? entry.updatedSubscriptions ?? 0,
+    sent: sentCount > 0 || entry.sent === true,
+    sendResult,
+    reason: entry.reason,
+    status: entry.status,
+    extra: entry.extra
+  };
+}
 
 async function handleDashboardStats(env, config) {
   try {
     const subscriptions = await getAllSubscriptions(env);
     const timezone = (config && config.TIMEZONE) || 'UTC';
 
-    /** 本次：从结构化日志库读最新调度状态 */
+    /** 从结构化日志库读最新调度状态，统一映射 schedulerStatus 与 schedulerStatusHistory */
     let schedulerStatus = null;
     let schedulerStatusHistory = [];
     try {
       const recent = await schedulerLogsRepo.getRecent(env, 10);
-      schedulerStatusHistory = recent;
-      // 兼容老前端字段：转一份扁平结构
-      if (recent.length > 0) {
-        const head = recent[0];
-        schedulerStatus = {
-          lastRunAt: head.startedAt,
-          timezone: head.timezone,
-          currentHour: head.currentHour,
-          configuredHours: head.configuredHours,
-          shouldNotifyThisHour: head.inWindow,
-          checkedSubscriptions: head.checkedCount,
-          activeSubscriptions: head.checkedCount,
-          expiringMatched: head.matchedCount,
-          dedupeSkipped: head.dedupedCount,
-          updatedSubscriptions: head.autoRenewedCount,
-          sent: head.sentCount > 0,
-          reason: head.reason,
-          status: head.status,
-          extra: head.extra
-        };
+      schedulerStatusHistory = recent.map(normalizeSchedulerEntry).filter(Boolean);
+      if (schedulerStatusHistory.length > 0) {
+        schedulerStatus = schedulerStatusHistory[0];
       }
     } catch (error) {
       console.error('读取调度日志失败:', error);
@@ -66,10 +111,12 @@ async function handleDashboardStats(env, config) {
 
     const activeSubscriptions = subscriptions.filter((s) => s.isActive);
     const now = getCurrentTimeInTimezone(timezone);
-    const sevenDaysLater = new Date(now.getTime() + 7 * MS_PER_DAY);
     const expiringSoon = activeSubscriptions.filter((s) => {
+      if (!s.expiryDate) return false;
       const expiryDate = new Date(s.expiryDate);
-      return expiryDate >= now && expiryDate <= sevenDaysLater;
+      if (Number.isNaN(expiryDate.getTime())) return false;
+      const days = getDaysBetween(now, expiryDate, timezone);
+      return days >= 0 && days <= 7;
     }).length;
 
     return new Response(

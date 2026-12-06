@@ -6,18 +6,19 @@ import configPageHtml from './configPage.html';
 import dashboardPageHtml from './dashboardPage.html';
 import notifyLogsPageHtml from './notifyLogsPage.html';
 
-// themeResources 需要注入到每个页面模板中
+// themeResources 需要注入到每个页面模板中（函数替换器避免 $& / $' 特殊替换序列污染）
 function injectTheme(html) {
-  return html.replace(/\$\{themeResources\}/g, themeResourcesHtml);
+  return html.replace(/\$\{themeResources\}/g, () => themeResourcesHtml);
 }
 
 const loginPage = injectTheme(loginPageHtml);
 const adminPage = injectTheme(adminPageHtml);
 const configPage = injectTheme(configPageHtml);
 const notifyLogsPage = injectTheme(notifyLogsPageHtml);
+const dashboardPageRendered = injectTheme(dashboardPageHtml);
 
 function dashboardPage() {
-  return injectTheme(dashboardPageHtml);
+  return dashboardPageRendered;
 }
 
 export { loginPage, adminPage, configPage, dashboardPage, notifyLogsPage };

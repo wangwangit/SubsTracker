@@ -93,6 +93,9 @@ function decideBeforeExpiry(rule, ctx) {
       ? { fire: true, reason: 'days_diff_zero' }
       : { fire: false, reason: `days_diff=${daysDiff}_not_zero` };
   }
+  if (rule.value < 0 || daysDiff < 0) {
+    return { fire: false, reason: 'already_expired' };
+  }
   // 其余：精确匹配剩余天数
   if (daysDiff === rule.value) {
     return { fire: true, reason: `days_diff_eq_${rule.value}` };
@@ -137,7 +140,9 @@ function decideAfterExpiry(rule, ctx) {
   }
 
   const elapsedHours = (now - last) / (3600 * 1000);
-  if (elapsedHours >= interval) {
+  // 允许 5 分钟 Cron 调度抖动宽容度（避免上次 08:00:05 触发、次日 08:00:00 差几秒错过整天）
+  const CRON_JITTER_GRACE_HOURS = 5 / 60;
+  if (elapsedHours + CRON_JITTER_GRACE_HOURS >= interval) {
     return { fire: true, reason: `after_expiry_interval_${interval}h_elapsed` };
   }
   return { fire: false, reason: `after_expiry_within_${interval}h_window` };

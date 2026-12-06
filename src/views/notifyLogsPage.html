@@ -25,13 +25,11 @@
   </style>
 </head>
 <body class="bg-gray-100 min-h-screen">
-  <div id="toast-container"></div>
-
   <!-- 与 admin / config / dashboard 完全一致的顶部导航 -->
   <nav class="bg-white shadow-md relative z-50">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between h-16">
-        <div class="flex items-center shrink-0">
+        <div class="flex items-center flex-shrink-0">
           <div class="flex items-center">
             <i class="fas fa-calendar-check text-indigo-600 text-2xl mr-2"></i>
             <span class="font-bold text-xl text-gray-800">订阅管理系统</span>
@@ -146,6 +144,8 @@
             <option value="gotify">Gotify</option>
             <option value="serverchan">Server酱</option>
             <option value="pushplus">PushPlus</option>
+            <option value="ntfy">ntfy</option>
+            <option value="wpush">WPUSH</option>
           </select>
         </div>
         <div>
@@ -187,6 +187,11 @@
       <div id="schedLogs" class="px-4 pb-4 mt-2 space-y-2 text-xs"></div>
     </details>
 
+    <!-- 截断提示 -->
+    <div id="truncationHint" class="hidden mb-4 px-4 py-2.5 rounded-md border border-yellow-300 bg-yellow-50 text-yellow-800 text-xs">
+      <i class="fas fa-info-circle mr-1"></i><span id="truncationHintText"></span>
+    </div>
+
     <!-- 主表格 -->
     <div class="bg-white rounded-lg shadow-md overflow-hidden">
       <div class="overflow-x-auto">
@@ -222,32 +227,72 @@
      */
     let userTz = 'UTC';
     let subNameMap = {};
+    let latestLogReqId = 0;
+
+    const CHANNEL_LABELS = {
+      telegram: 'Telegram',
+      notifyx: 'NotifyX',
+      webhook: 'Webhook',
+      wechatbot: '企业微信',
+      email: '邮件',
+      bark: 'Bark',
+      gotify: 'Gotify',
+      serverchan: 'Server酱',
+      pushplus: 'PushPlus',
+      ntfy: 'ntfy',
+      wpush: 'WPUSH'
+    };
 
     function fmtTime(iso) {
+      if (!iso) return '-';
       try {
-        return new Date(iso).toLocaleString('zh-CN', { timeZone: userTz });
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString('zh-CN', { timeZone: userTz });
       } catch {
-        return iso;
+        return String(iso);
       }
-    }
-
-    function ruleLabel(ruleId) {
-      if (!ruleId || ruleId === 'none' || ruleId === 'null') {
-        return '<span class="text-gray-400">手动/默认</span>';
-      }
-      return '<span class="text-xs font-mono bg-gray-100 px-1.5 py-0.5 rounded">' + ruleId.slice(0, 8) + '</span>';
-    }
-
-    function statusBadge(s) {
-      if (s === 'success') return '<span class="px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-medium">✓ 成功</span>';
-      if (s === 'failed')  return '<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-medium">✗ 失败</span>';
-      return '<span class="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">' + s + '</span>';
     }
 
     function escapeHtml(s) {
       return String(s == null ? '' : s)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function subDisplayName(subId) {
+      if (!subId) return '-';
+      if (subId === 'thirdparty') return '第三方 API';
+      if (subId === 'manual-test' || subId === 'test') return '手动测试';
+      return subNameMap[subId] || String(subId);
+    }
+
+    function channelLabel(ch) {
+      if (!ch) return '-';
+      return CHANNEL_LABELS[ch] || String(ch);
+    }
+
+    function ruleLabel(ruleId) {
+      if (!ruleId || ruleId === 'none' || ruleId === 'null') {
+        return '<span class="text-gray-400">手动/默认</span>';
+      }
+      const str = String(ruleId);
+      if (str === 'thirdparty') {
+        return '<span class="text-xs bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded">第三方 API</span>';
+      }
+      if (str === 'manual' || str === 'manual-test') {
+        return '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">手动触发</span>';
+      }
+      if (str.startsWith('legacy:')) {
+        return '<span class="text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded">默认规则</span>';
+      }
+      return '<span class="text-xs font-mono bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded">' + escapeHtml(str.slice(0, 8)) + '</span>';
+    }
+
+    function statusBadge(s) {
+      if (s === 'success') return '<span class="px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-medium">✓ 成功</span>';
+      if (s === 'failed')  return '<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-medium">✗ 失败</span>';
+      return '<span class="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">' + escapeHtml(s || '未知') + '</span>';
     }
 
     function buildDetail(log) {
@@ -267,25 +312,41 @@
 
     async function loadConfig() {
       try {
-        const res = await fetch('/api/config', { credentials: 'same-origin' });
-        const cfg = await res.json();
+        const cfg = await ApiClient.get('/api/config');
         if (cfg && cfg.TIMEZONE) userTz = cfg.TIMEZONE;
       } catch (e) { /* ignore */ }
     }
 
     async function loadSubs() {
       try {
-        const res = await fetch('/api/subscriptions', { credentials: 'same-origin' });
-        const list = await res.json();
+        const list = await ApiClient.get('/api/subscriptions');
         const select = document.getElementById('filterSubId');
+        const prevSelected = select ? select.value : '';
+        subNameMap = {};
+        if (select) {
+          select.innerHTML = '';
+          const allOpt = document.createElement('option');
+          allOpt.value = '';
+          allOpt.textContent = '全部订阅';
+          select.appendChild(allOpt);
+          const tpOpt = document.createElement('option');
+          tpOpt.value = 'thirdparty';
+          tpOpt.textContent = '第三方 API';
+          select.appendChild(tpOpt);
+        }
         if (Array.isArray(list)) {
           for (const s of list) {
             subNameMap[s.id] = s.name;
-            const opt = document.createElement('option');
-            opt.value = s.id;
-            opt.textContent = s.name;
-            select.appendChild(opt);
+            if (select) {
+              const opt = document.createElement('option');
+              opt.value = s.id;
+              opt.textContent = s.name;
+              select.appendChild(opt);
+            }
           }
+        }
+        if (select && prevSelected) {
+          select.value = prevSelected;
         }
       } catch (e) { /* ignore */ }
     }
@@ -306,17 +367,19 @@
           return '<div class="flex flex-wrap items-center gap-3 border-b border-gray-100 py-1.5 last:border-0">'
             + '<span class="text-gray-500 font-mono">' + escapeHtml(fmtTime(l.startedAt)) + '</span>'
             + '<span class="' + color + ' font-medium">' + statusLabel + '</span>'
-            + '<span class="text-gray-700">' + escapeHtml(l.timezone) + ' · 本地小时 <b>' + escapeHtml(l.currentHour) + '</b> · 在窗口=' + (l.inWindow ? '是' : '否') + '</span>'
-            + '<span class="text-gray-700">命中 <b>' + l.matchedCount + '</b> / 去重 <b>' + l.dedupedCount + '</b> / 发送 <b>' + l.sentCount + '</b> / 续订 <b>' + l.autoRenewedCount + '</b></span>'
+            + '<span class="text-gray-700">' + escapeHtml(l.timezone || 'UTC') + ' · 本地小时 <b>' + escapeHtml(l.currentHour || '--') + '</b> · 在窗口=' + (l.inWindow ? '是' : '否') + '</span>'
+            + '<span class="text-gray-700">命中 <b>' + (Number(l.matchedCount) || 0) + '</b> / 去重 <b>' + (Number(l.dedupedCount) || 0) + '</b> / 发送 <b>' + (Number(l.sentCount) || 0) + '</b> / 续订 <b>' + (Number(l.autoRenewedCount) || 0) + '</b></span>'
             + (l.reason ? '<span class="text-gray-500 italic">' + escapeHtml(l.reason) + '</span>' : '')
             + '</div>';
         }).join('');
       } catch (err) {
+        if (err && err.status === 401) return;
         target.innerHTML = '<div class="text-red-500 px-2 py-4">加载失败：' + escapeHtml(err.message) + '</div>';
       }
     }
 
     async function loadLogs() {
+      const reqId = ++latestLogReqId;
       const subId = document.getElementById('filterSubId').value.trim();
       const channel = document.getElementById('filterChannel').value;
       const status = document.getElementById('filterStatus').value;
@@ -331,9 +394,13 @@
       }
 
       const tbody = document.getElementById('logsBody');
+      const hintBox = document.getElementById('truncationHint');
+      const hintText = document.getElementById('truncationHintText');
+      if (hintBox) hintBox.classList.add('hidden');
       tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-12 text-center text-gray-400">加载中…</td></tr>';
       try {
         const data = await ApiClient.get('/api/notification-logs', params);
+        if (reqId !== latestLogReqId) return;
         const logs = (data && data.logs) || [];
 
         document.getElementById('metricTotal').textContent = logs.length;
@@ -341,31 +408,51 @@
         document.getElementById('metricFailed').textContent = logs.filter(l => l.status === 'failed').length;
         document.getElementById('metricLatest').textContent = logs.length ? fmtTime(logs[0].timestamp) : '-';
 
+        if (hintBox && hintText && logs.length >= limit) {
+          hintText.textContent = '已达到当前条数上限（' + limit + ' 条），可能还有更早的记录；可调大「条数上限」或缩小筛选范围。';
+          hintBox.classList.remove('hidden');
+        }
+
         if (logs.length === 0) {
           tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-12 text-center text-gray-400">没有匹配的记录</td></tr>';
           return;
         }
         tbody.innerHTML = logs.map(l => {
-          const subName = subNameMap[l.subId] || l.subId;
+          const subName = subDisplayName(l.subId);
           const rowClass = l.status === 'failed' ? 'row-failed' : 'row-success';
           return '<tr class="' + rowClass + ' hover:bg-opacity-75">'
             + '<td class="px-4 py-3 align-top whitespace-nowrap font-mono text-xs">' + escapeHtml(fmtTime(l.timestamp)) + '</td>'
             + '<td class="px-4 py-3 align-top">' + escapeHtml(subName) + '</td>'
             + '<td class="px-4 py-3 align-top">' + ruleLabel(l.ruleId) + '</td>'
-            + '<td class="px-4 py-3 align-top font-medium">' + escapeHtml(l.channel) + '</td>'
-            + '<td class="px-4 py-3 align-top">' + statusBadge(l.status) + '</td>'
+            + '<td class="px-4 py-3 align-top font-medium whitespace-nowrap">' + escapeHtml(channelLabel(l.channel)) + '</td>'
+            + '<td class="px-4 py-3 align-top whitespace-nowrap">' + statusBadge(l.status) + '</td>'
             + '<td class="px-4 py-3 align-top text-xs">' + buildDetail(l) + '</td>'
             + '</tr>';
         }).join('');
       } catch (err) {
+        if (reqId !== latestLogReqId) return;
+        if (err && err.status === 401) return;
+        document.getElementById('metricTotal').textContent = '-';
+        document.getElementById('metricSuccess').textContent = '-';
+        document.getElementById('metricFailed').textContent = '-';
+        document.getElementById('metricLatest').textContent = '-';
         tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-12 text-center text-red-500">加载失败：' + escapeHtml(err.message) + '</td></tr>';
       }
     }
 
     // ─── 事件绑定 ───
-    document.getElementById('reloadBtn').addEventListener('click', () => {
-      loadLogs();
-      loadSchedLogs();
+    document.getElementById('reloadBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('reloadBtn');
+      const original = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>刷新中...';
+      try {
+        await Promise.all([loadConfig(), loadSubs()]);
+        await Promise.all([loadLogs(), loadSchedLogs()]);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = original;
+      }
     });
     ['filterSubId', 'filterChannel', 'filterStatus', 'filterSince', 'filterLimit'].forEach(id => {
       const el = document.getElementById(id);

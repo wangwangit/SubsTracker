@@ -20,6 +20,8 @@ import {
   getTimezoneHourString,
   getDaysBetween,
   getTimezoneMidnightTimestamp,
+  getTimestampForTimezoneParts,
+  addCalendarPeriodInTimezone,
   formatLocalDate,
   formatTimeInTimezone,
   formatBeijingTime,
@@ -312,5 +314,54 @@ describe('常量', () => {
   it('MS_PER_HOUR 与 MS_PER_DAY', () => {
     expect(MS_PER_HOUR).toBe(3600_000);
     expect(MS_PER_DAY).toBe(86_400_000);
+  });
+});
+
+describe('南半球与午夜夏令时切换日零点修正', () => {
+  it('Australia/Sydney 春季拨快（2026-10-04）午夜精确落在当日 00:00:00', () => {
+    const ts = getTimestampForTimezoneParts(
+      { year: 2026, month: 10, day: 4, hour: 0, minute: 0, second: 0 },
+      'Australia/Sydney'
+    );
+    const p = getTimezoneDateParts(new Date(ts), 'Australia/Sydney');
+    expect(p).toEqual({ year: 2026, month: 10, day: 4, hour: 0, minute: 0, second: 0 });
+  });
+
+  it('Australia/Sydney 秋季拨慢（2026-04-05）午夜精确落在当日 00:00:00', () => {
+    const ts = getTimestampForTimezoneParts(
+      { year: 2026, month: 4, day: 5, hour: 0, minute: 0, second: 0 },
+      'Australia/Sydney'
+    );
+    const p = getTimezoneDateParts(new Date(ts), 'Australia/Sydney');
+    expect(p).toEqual({ year: 2026, month: 4, day: 5, hour: 0, minute: 0, second: 0 });
+  });
+
+  it('Pacific/Auckland 春季拨快（2026-09-27）午夜精确落在当日 00:00:00', () => {
+    const ts = getTimestampForTimezoneParts(
+      { year: 2026, month: 9, day: 27, hour: 0, minute: 0, second: 0 },
+      'Pacific/Auckland'
+    );
+    const p = getTimezoneDateParts(new Date(ts), 'Pacific/Auckland');
+    expect(p).toEqual({ year: 2026, month: 9, day: 27, hour: 0, minute: 0, second: 0 });
+  });
+
+  it('America/Havana 午夜跳变日（2026-03-08 00:00->01:00）仍落在目标日而非前一天', () => {
+    const ts = getTimestampForTimezoneParts(
+      { year: 2026, month: 3, day: 8, hour: 0, minute: 0, second: 0 },
+      'America/Havana'
+    );
+    const p = getTimezoneDateParts(new Date(ts), 'America/Havana');
+    expect({ year: p.year, month: p.month, day: p.day }).toEqual({ year: 2026, month: 3, day: 8 });
+  });
+
+  it('addCalendarPeriodInTimezone 兼容数字字符串 amount', () => {
+    const next = addCalendarPeriodInTimezone(
+      '2026-05-01T00:00:00.000Z',
+      /** @type {any} */ ('2'),
+      'month',
+      'UTC'
+    );
+    const p = getTimezoneDateParts(next, 'UTC');
+    expect({ year: p.year, month: p.month, day: p.day }).toEqual({ year: 2026, month: 7, day: 1 });
   });
 });

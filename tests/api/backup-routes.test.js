@@ -79,7 +79,7 @@ describe('GET /api/backup', () => {
     expect(backup.categories).toContain('视频');
   });
 
-  it('includeSecrets=1 时导出 Token', async () => {
+  it('includeSecrets=1 时导出渠道 Token 但绝不导出 ADMIN_PASSWORD 与 JWT_SECRET', async () => {
     const cookie = await loginCookie();
     const res = await app.request('/api/backup?includeSecrets=1', { headers: { Cookie: cookie } }, env);
     expect(res.status).toBe(200);
@@ -87,6 +87,7 @@ describe('GET /api/backup', () => {
     expect(backup.includeSecrets).toBe(true);
     expect(backup.config.TG_BOT_TOKEN).toBe('secret-token-value');
     expect(backup.config.JWT_SECRET).toBeUndefined();
+    expect(backup.config.ADMIN_PASSWORD).toBeUndefined();
   });
 });
 
@@ -182,7 +183,7 @@ describe('POST /api/restore', () => {
     expect(oldRules).toHaveLength(0);
   });
 
-  it('非法备份 → 400', async () => {
+  it('非法备份 → 400（格式错 / 含斜杠 ID / 重复 ID）', async () => {
     const cookie = await loginCookie();
     const res = await app.request(
       '/api/restore',
@@ -194,5 +195,22 @@ describe('POST /api/restore', () => {
       env
     );
     expect(res.status).toBe(400);
+
+    const slashRes = await app.request(
+      '/api/restore',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({
+          backup: {
+            format: 'substracker-backup',
+            version: 1,
+            subscriptions: [{ id: 'bad/id', name: 'X', expiryDate: '2026-12-01T00:00:00.000Z' }]
+          }
+        })
+      },
+      env
+    );
+    expect(slashRes.status).toBe(400);
   });
 });

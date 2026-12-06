@@ -50,8 +50,17 @@ async function getConfig(env) {
     throw new Error('KV存储未绑定');
   }
   const data = await env.SUBSCRIPTIONS_KV.get('config');
-  console.log('[配置] 从KV读取配置:', data ? '成功' : '空配置');
-  const config = data ? JSON.parse(data) : {};
+  let config = {};
+  if (data) {
+    try {
+      const parsed = JSON.parse(data);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        config = parsed;
+      }
+    } catch (err) {
+      console.error('[配置] KV 配置 JSON 解析失败，回退默认配置:', err);
+    }
+  }
 
   let jwtSecret = config.JWT_SECRET;
   if (!jwtSecret) {

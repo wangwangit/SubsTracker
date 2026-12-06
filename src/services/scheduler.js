@@ -29,7 +29,7 @@
  */
 
 import { getConfig } from '../data/config.js';
-import { getAllSubscriptions } from '../data/subscriptions.js';
+import { trimPaymentHistory } from '../data/subscriptions.js';
 import * as subRepo from '../data/subscriptions.repo.js';
 import * as remindersRepo from '../data/reminders.repo.js';
 import * as schedulerLogsRepo from '../data/scheduler-logs.repo.js';
@@ -49,6 +49,7 @@ import { lunarCalendar, lunarBiz } from '../core/lunar.js';
 
 const DEDUPE_TTL_SEC = 60 * 60 * 48; // 48h
 const LAST_FIRE_TTL_SEC = 60 * 60 * 24 * 60; // 60 天
+const VALID_PERIOD_UNITS = new Set(['day', 'month', 'year']);
 
 /**
  * 日级规则（before_expiry/days、on_expiry）按本地日期去重；小时级与 after_expiry 按本地小时。
@@ -114,40 +115,38 @@ export async function checkExpiringSubscriptions(env) {
       normalizedHours.includes('ALL') ||
       normalizedHours.includes(now.hourString);
 
-    const subscriptions = await getAllSubscriptions(env);
+    // 直接从 repo 读取纯订阅数据，避免多做一轮 N 次规则读取以及把派生字段写回 sub:{id}
+    const subscriptions = await subRepo.listAll(env);
     let activeCount = 0;
     let matchedCount = 0;
     let dedupedCount = 0;
     let sentCount = 0;
     let autoRenewedCount = 0;
 
-    // 不在通知时段：不发送但仍跑自动续订（业务上希望续订总能发生）
-    /** @type {Array<{ sub: any, rule: any, daysDiff: number, hoursDiff: number }>} */
-    const candidates = [];
-
+    /** @type {Array<{ sub: any, daysDiff: number, hoursDiff: number }>} */
+    const activeEvaluated = [];
     /** @type {Array<any>} */
     const updatedSubsToSave = [];
 
     for (const subscription of subscriptions) {
-      if (!subscription.isActive) continue;
+      if (!subscription || !subscription.isActive) continue;
       activeCount++;
 
-      // 计算到期天数（按用户 TZ）
       let expiryDate = new Date(subscription.expiryDate);
+      if (Number.isNaN(expiryDate.getTime())) continue;
+
       let daysDiff = getDaysBetween(now.utc, expiryDate, timezone);
       let hoursDiff = (expiryDate.getTime() - now.utc.getTime()) / MS_PER_HOUR;
 
-      // 自动续订：已过期 + autoRenew=true → 推进到期日并写支付记录
+      // 自动续订：已过期 + autoRenew=true → 推进到期日并写支付记录（无论是否在通知时段都执行）
       if (subscription.autoRenew && daysDiff < 0) {
         const renewed = autoRenew(subscription, now.utc, timezone, config);
         if (renewed) {
           updatedSubsToSave.push(renewed.next);
           autoRenewedCount++;
-          // 续订后重算 diff
           expiryDate = new Date(renewed.next.expiryDate);
           daysDiff = getDaysBetween(now.utc, expiryDate, timezone);
           hoursDiff = (expiryDate.getTime() - now.utc.getTime()) / MS_PER_HOUR;
-          // 用续订后的对象作后续判断
           subscription.expiryDate = renewed.next.expiryDate;
           subscription.startDate = renewed.next.startDate;
           subscription.lastPaymentDate = renewed.next.lastPaymentDate;
@@ -155,17 +154,56 @@ export async function checkExpiringSubscriptions(env) {
         }
       }
 
-      // 加载规则；老订阅没有规则时，用稳定 id 的 legacy 规则（避免每 tick 新 UUID 打穿 dedupe）
-      let rules = await remindersRepo.listForSubscription(env, subscription.id);
-      if (rules.length === 0) {
-        const legacy = remindersRepo.legacyFieldToRule(subscription);
-        legacy.id = `legacy:${subscription.id}`;
-        rules = [legacy];
-      }
+      activeEvaluated.push({ sub: subscription, daysDiff, hoursDiff });
+    }
 
+    // 持久化自动续订结果
+    if (updatedSubsToSave.length > 0) {
+      await subRepo.saveMany(env, updatedSubsToSave);
+      console.log(`[定时任务] 已自动续订 ${updatedSubsToSave.length} 个订阅`);
+    }
+
+    // 不在通知时段 → 跳过规则与去重 KV 读取，写日志后直接返回
+    if (!inWindow) {
+      const entry = await schedulerLogsRepo.writeLog(env, {
+        startedAt: startedAtIso,
+        finishedAt: new Date().toISOString(),
+        timezone,
+        currentHour: now.hourString,
+        configuredHours: normalizedHours,
+        inWindow: false,
+        checkedCount: activeCount,
+        matchedCount: 0,
+        dedupedCount: 0,
+        sentCount: 0,
+        autoRenewedCount,
+        status: 'skipped',
+        reason: `当前${timezone} ${now.hourString}点不在允许发送的小时 [${normalizedHours.join(',') || '未限制=每小时'}] 内（正常跳过，不会发通知）`
+      });
+      return entry;
+    }
+
+    // 并行加载所有活跃订阅的提醒规则；显式保存为空数组 [] 时保持静音，仅当 key 缺失时回退 legacy 规则
+    const rulesList = await Promise.all(
+      activeEvaluated.map(async ({ sub }) => {
+        const rawRules = await remindersRepo.listForSubscriptionRaw(env, sub.id);
+        if (rawRules !== null) return rawRules;
+        const legacy = remindersRepo.legacyFieldToRule(sub);
+        legacy.id = `legacy:${sub.id}`;
+        return [legacy];
+      })
+    );
+
+    /** @type {Array<{ sub: any, rule: any, daysDiff: number, hoursDiff: number }>} */
+    const candidates = [];
+
+    for (let i = 0; i < activeEvaluated.length; i++) {
+      const { sub: subscription, daysDiff, hoursDiff } = activeEvaluated[i];
+      const rules = rulesList[i];
       for (const rule of rules) {
+        // 仅在真正已过期（daysDiff < 0）时才读 lastFireAt，减少无谓 KV 读取
         const lastFireAtIso =
-          rule.type === 'after_expiry'
+          rule.type === 'after_expiry' && daysDiff < 0
             ? (await readLastFireAt(env, subscription.id, rule.id)) || undefined
             : undefined;
         const decision = shouldFire(rule, {
@@ -180,50 +218,30 @@ export async function checkExpiringSubscriptions(env) {
       }
     }
 
-    // 持久化自动续订结果
-    if (updatedSubsToSave.length > 0) {
-      await subRepo.saveMany(env, updatedSubsToSave);
-      console.log(`[定时任务] 已自动续订 ${updatedSubsToSave.length} 个订阅`);
-    }
-
-    // 不在通知时段 → 写日志后返回
-    if (!inWindow) {
-      const entry = await schedulerLogsRepo.writeLog(env, {
-        startedAt: startedAtIso,
-        finishedAt: new Date().toISOString(),
-        timezone,
-        currentHour: now.hourString,
-        configuredHours: normalizedHours,
-        inWindow: false,
-        checkedCount: activeCount,
-        matchedCount,
-        dedupedCount: 0,
-        sentCount: 0,
-        autoRenewedCount,
-        status: 'skipped',
-        reason: `当前${timezone} ${now.hourString}点不在允许发送的小时 [${normalizedHours.join(',') || '未限制=每小时'}] 内（正常跳过，不会发通知）`
-      });
-      return entry;
-    }
-
-    // 在时段：先查重（不预占），发送成功后再写 dedupe / lastFire
-    /** @type {Array<{ sub: any, rule: any, daysDiff: number, hoursDiff: number, dedupeKey: string }>} */
-    const ready = [];
+    // 在时段：先并行查重（不预占），发送成功后再写 dedupe / lastFire
     const nowParts = {
       year: now.parts.year,
       month: now.parts.month,
       day: now.parts.day,
       hourString: now.hourString
     };
-    for (const c of candidates) {
-      const bucket = buildDedupeBucket(c.rule, nowParts);
-      const dedupeKey = `notify_dedupe:${c.sub.id}:${c.rule.id}:${bucket}`;
-      const exists = await env.SUBSCRIPTIONS_KV.get(dedupeKey);
-      if (exists) {
+    const checkedCandidates = await Promise.all(
+      candidates.map(async (c) => {
+        const bucket = buildDedupeBucket(c.rule, nowParts);
+        const dedupeKey = `notify_dedupe:${c.sub.id}:${c.rule.id}:${bucket}`;
+        const exists = await env.SUBSCRIPTIONS_KV.get(dedupeKey);
+        return { ...c, dedupeKey, exists: !!exists };
+      })
+    );
+
+    /** @type {Array<{ sub: any, rule: any, daysDiff: number, hoursDiff: number, dedupeKey: string }>} */
+    const ready = [];
+    for (const item of checkedCandidates) {
+      if (item.exists) {
         dedupedCount++;
-        continue;
+      } else {
+        ready.push(item);
       }
-      ready.push({ ...c, dedupeKey });
     }
 
     if (ready.length === 0) {
@@ -327,22 +345,26 @@ export async function checkExpiringSubscriptions(env) {
     return entry;
   } catch (error) {
     console.error('[定时任务] 执行失败:', error);
-    return schedulerLogsRepo.writeLog(env, {
-      startedAt: startedAtIso,
-      finishedAt: new Date().toISOString(),
-      timezone: 'UTC',
-      currentHour: '00',
-      configuredHours: [],
-      inWindow: false,
-      checkedCount: 0,
-      matchedCount: 0,
-      dedupedCount: 0,
-      sentCount: 0,
-      autoRenewedCount: 0,
-      status: 'error',
-      reason: '执行异常: ' + (error && error.message ? error.message : String(error)),
-      extra: { stack: error && error.stack }
-    });
+    try {
+      return await schedulerLogsRepo.writeLog(env, {
+        startedAt: startedAtIso,
+        finishedAt: new Date().toISOString(),
+        timezone: 'UTC',
+        currentHour: '00',
+        configuredHours: [],
+        inWindow: false,
+        checkedCount: 0,
+        matchedCount: 0,
+        dedupedCount: 0,
+        sentCount: 0,
+        autoRenewedCount: 0,
+        status: 'error',
+        reason: '执行异常: ' + (error && error.message ? error.message : String(error))
+      });
+    } catch (logErr) {
+      console.error('[定时任务] 写入错误日志失败:', logErr);
+      return null;
+    }
   }
 }
 
@@ -358,9 +380,17 @@ export async function checkExpiringSubscriptions(env) {
  * @returns {{ next: any } | null}
  */
 function autoRenew(sub, now, timezone, config) {
+  const periodValue = Number(sub.periodValue);
+  const periodUnit = sub.periodUnit || 'month';
+  if (!Number.isFinite(periodValue) || periodValue <= 0 || !VALID_PERIOD_UNITS.has(periodUnit)) {
+    return null;
+  }
+
   const mode = sub.subscriptionMode || 'cycle';
   const tz = timezone || 'UTC';
   let expiryDate = new Date(sub.expiryDate);
+  if (Number.isNaN(expiryDate.getTime())) return null;
+
   let periodsAdded = 0;
   const nowMidnight = getTimezoneMidnightTimestamp(now, tz);
 
@@ -378,33 +408,55 @@ function autoRenew(sub, now, timezone, config) {
   }
 
   if (sub.useLunar) {
-    let parts = getTimezoneDateParts(expiryDate, tz);
-    let lunar = lunarCalendar.solar2lunar(parts.year, parts.month, parts.day);
-    while (getTimezoneMidnightTimestamp(expiryDate, tz) <= nowMidnight) {
-      if (!lunar) break;
-      lunar = lunarBiz.addLunarPeriod(lunar, sub.periodValue, sub.periodUnit);
-      const solar = lunarBiz.lunar2solar(lunar);
-      if (!solar) break;
+    if (mode === 'reset') {
+      const p = getTimezoneDateParts(now, tz);
+      const baseLunar = lunarCalendar.solar2lunar(p.year, p.month, p.day);
+      if (!baseLunar) return null;
+      const nextLunar = lunarBiz.addLunarPeriod(baseLunar, periodValue, periodUnit);
+      const solar = nextLunar ? lunarBiz.lunar2solar(nextLunar) : null;
+      if (!solar) return null;
       expiryDate = atTimezoneMidnight(solar.year, solar.month, solar.day);
-      periodsAdded++;
-      if (periodsAdded > 60) break;
+      if (Number.isNaN(expiryDate.getTime())) return null;
+      periodsAdded = 1;
+    } else {
+      const parts = getTimezoneDateParts(expiryDate, tz);
+      let lunar = lunarCalendar.solar2lunar(parts.year, parts.month, parts.day);
+      while (getTimezoneMidnightTimestamp(expiryDate, tz) <= nowMidnight) {
+        if (!lunar) break;
+        const prevMid = getTimezoneMidnightTimestamp(expiryDate, tz);
+        lunar = lunarBiz.addLunarPeriod(lunar, periodValue, periodUnit);
+        const solar = lunar ? lunarBiz.lunar2solar(lunar) : null;
+        if (!solar) break;
+        const nextDate = atTimezoneMidnight(solar.year, solar.month, solar.day);
+        const nextMid = getTimezoneMidnightTimestamp(nextDate, tz);
+        if (Number.isNaN(nextMid) || nextMid <= prevMid) break;
+        expiryDate = nextDate;
+        periodsAdded++;
+        if (periodsAdded >= 60) break;
+      }
     }
   } else {
-    while (getTimezoneMidnightTimestamp(expiryDate, tz) <= nowMidnight) {
-      if (mode === 'reset') {
-        // 重置：从「现在」所在本地日重新起算一个周期
-        const p = getTimezoneDateParts(now, tz);
-        expiryDate = atTimezoneMidnight(p.year, p.month, p.day);
+    if (mode === 'reset') {
+      const p = getTimezoneDateParts(now, tz);
+      const resetBase = atTimezoneMidnight(p.year, p.month, p.day);
+      const nextDate = addCalendarPeriodInTimezone(resetBase, periodValue, periodUnit, tz, {
+        endOfMonth: !!sub.endOfMonth
+      });
+      if (Number.isNaN(nextDate.getTime())) return null;
+      expiryDate = nextDate;
+      periodsAdded = 1;
+    } else {
+      while (getTimezoneMidnightTimestamp(expiryDate, tz) <= nowMidnight) {
+        const prevMid = getTimezoneMidnightTimestamp(expiryDate, tz);
+        const nextDate = addCalendarPeriodInTimezone(expiryDate, periodValue, periodUnit, tz, {
+          endOfMonth: !!sub.endOfMonth
+        });
+        const nextMid = getTimezoneMidnightTimestamp(nextDate, tz);
+        if (Number.isNaN(nextMid) || nextMid <= prevMid) break;
+        expiryDate = nextDate;
+        periodsAdded++;
+        if (periodsAdded >= 120) break;
       }
-      expiryDate = addCalendarPeriodInTimezone(
-        expiryDate,
-        sub.periodValue || 1,
-        sub.periodUnit || 'month',
-        tz,
-        { endOfMonth: !!sub.endOfMonth }
-      );
-      periodsAdded++;
-      if (periodsAdded > 120) break;
     }
   }
 
@@ -414,9 +466,10 @@ function autoRenew(sub, now, timezone, config) {
   const newExpiryDate = expiryDate;
 
   const paymentRecord = {
-    id: Date.now().toString(),
+    id: crypto.randomUUID(),
     date: now.toISOString(),
     amount: sub.amount || 0,
+    currency: sub.currency || 'CNY',
     type: 'auto',
     note: `自动续订 (${mode === 'reset' ? '重置模式' : '接续模式'}${
       periodsAdded > 1 ? ', 补齐' + periodsAdded + '周期' : ''
@@ -427,7 +480,7 @@ function autoRenew(sub, now, timezone, config) {
 
   const paymentHistoryLimit = Number(config.PAYMENT_HISTORY_LIMIT) || 100;
   const ph = [...(sub.paymentHistory || []), paymentRecord];
-  const trimmed = ph.length > paymentHistoryLimit ? ph.slice(-paymentHistoryLimit) : ph;
+  const trimmed = trimPaymentHistory(ph, paymentHistoryLimit);
 
   return {
     next: {

@@ -125,11 +125,14 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 
 | 渠道 | 你需要准备 |
 |------|------------|
+| NotifyX | API Key（默认勾选） |
 | Telegram | Bot Token + Chat ID；Forum 群可选 Topic ID |
 | Bark | Device Key；自建可填 Server |
 | 企业微信 | 群机器人 Webhook |
 | ntfy | Server（默认 ntfy.sh）+ Topic；可选 Token |
 | WPUSH | API Key；可选 Channel / Topic 编码 |
+| Gotify | Server URL + Application Token |
+| Server酱 / PushPlus | SendKey / Token |
 | 邮件 | Resend API Key + 收发邮箱 |
 | Webhook | 任意 HTTP 地址 + 可选模板 |
 
@@ -214,7 +217,7 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 | 在窗口内但 sentCount=0 | 今天没有规则被命中（还没到「正好 N 天」） |
 | 有 failed 记录 | 渠道配置错 / Token 失效 / 网络拒绝 → 看错误详情 |
 | 一天只在 8 点附近收到 | 你只配置了 `08`，符合预期 |
-| 希望一天提醒多次 | 把允许小时写成多个，如 `08, 12, 20`，或留空 |
+| 希望一天提醒多次 | 添加多条小时级规则，或配置「到期后每 X 小时」规则，并确保对应小时在允许窗口内（日级规则同一天去重只发一次） |
 
 **列表上的「提醒」列**：显示该订阅真实多规则摘要（如 `提前 7/3/1 天 · 到期当天`），与后台 `reminder_rules` 一致。
 
@@ -228,7 +231,7 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 - 多规则提醒、农历周期、自动/手动续订、支付历史  
 - 季/半年快捷、公历月末选项  
 
-### 通知渠道（10）
+### 通知渠道（11）
 
 Telegram · NotifyX · Webhook · 企业微信 · Resend 邮件 · Bark · Gotify · Server酱 · PushPlus · ntfy · **WPUSH**
 
@@ -321,7 +324,14 @@ curl -X POST "https://你的域名.workers.dev/api/notify/你的令牌" \
   -d '{"title":"标题","content":"正文"}'
 ```
 
-也可用请求头：`Authorization: Bearer 你的令牌`。
+也可用请求头直接调用 `POST /api/notify`（无需把令牌放进 URL）：
+
+```bash
+curl -X POST "https://你的域名.workers.dev/api/notify" \
+  -H "Authorization: Bearer 你的令牌" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"标题","content":"正文"}'
+```
 
 ---
 
