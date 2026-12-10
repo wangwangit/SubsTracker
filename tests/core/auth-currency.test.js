@@ -73,6 +73,32 @@ describe('getDynamicRates', () => {
     expect(rates.TWD).toBeGreaterThan(1);
   });
 
+  it('首个接口失败时改用备用接口并缓存', async () => {
+    const urls = [];
+    vi.stubGlobal('fetch', async (url) => {
+      urls.push(String(url));
+      if (String(url).includes('api.frankfurter.dev')) throw new Error('network down');
+      return { ok: true, json: async () => ({ base: 'CNY', rates: { USD: 0.142 } }) };
+    });
+    const rates = await getDynamicRates(env);
+    expect(urls).toHaveLength(2);
+    expect(rates.USD).toBe(0.142);
+    expect(rates.TWD).toBe(FALLBACK_RATES.TWD);
+    // 备用接口的结果同样写入缓存
+    await getDynamicRates(env);
+    expect(urls).toHaveLength(2);
+  });
+
+  it('首个接口正常时不请求备用接口', async () => {
+    const urls = [];
+    vi.stubGlobal('fetch', async (url) => {
+      urls.push(String(url));
+      return { ok: true, json: async () => ({ rates: { USD: 0.141 } }) };
+    });
+    await getDynamicRates(env);
+    expect(urls).toHaveLength(1);
+  });
+
   it('API 成功时合并并缓存', async () => {
     vi.stubGlobal('fetch', async () => ({
       ok: true,
