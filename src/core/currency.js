@@ -16,6 +16,37 @@ const FALLBACK_RATES = {
   'TRY': 5.0
 };
 
+// 汇率接口，按顺序尝试；返回结构均为 { rates: { USD: 0.14, ... } }，base=CNY
+const RATE_SOURCES = [
+  'https://api.frankfurter.dev/v1/latest?base=CNY',
+  'https://allratestoday.com/api/compat/frankfurter/latest?base=CNY'
+];
+
+async function fetchRates(url) {
+  const fetchInit = {};
+  try {
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+      fetchInit.signal = AbortSignal.timeout(5000);
+    }
+  } catch {
+    /* ignore */
+  }
+  const host = new URL(url).host;
+  try {
+    const response = await fetch(url, fetchInit);
+    if (!response.ok) {
+      console.warn(`[汇率] ${host} 请求失败: HTTP ${response.status}`);
+      return null;
+    }
+    const data = await response.json();
+    if (data && data.rates && typeof data.rates === 'object') return data.rates;
+    console.warn(`[汇率] ${host} 返回数据缺少 rates`);
+  } catch (error) {
+    console.warn(`[汇率] ${host} 请求出错:`, error);
+  }
+  return null;
+}
+
 async function getDynamicRates(env) {
   const CACHE_KEY = 'SYSTEM_EXCHANGE_RATES_V2';
   const CACHE_TTL = 86400000; // 24小时
@@ -25,20 +56,13 @@ async function getDynamicRates(env) {
     if (cached && cached.ts && cached.rates && (Date.now() - cached.ts < CACHE_TTL)) {
       return cached.rates;
     }
-    const fetchInit = {};
-    try {
-      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-        fetchInit.signal = AbortSignal.timeout(5000);
-      }
-    } catch {
-      /* ignore */
-    }
-    const response = await fetch('https://api.frankfurter.dev/v1/latest?base=CNY', fetchInit);
-    if (response.ok) {
-      const data = await response.json();
+    for (const url of RATE_SOURCES) {
+      const liveRates = await fetchRates(url);
+      if (!liveRates) continue;
+
       const newRates = {
         ...FALLBACK_RATES,
-        ...(data && data.rates && typeof data.rates === 'object' ? data.rates : {}),
+        ...liveRates,
         'CNY': 1
       };
 
@@ -48,9 +72,8 @@ async function getDynamicRates(env) {
       }));
 
       return newRates;
-    } else {
-      console.warn('[汇率] API 请求失败，使用兜底汇率');
     }
+    console.warn('[汇率] 所有汇率接口均不可用，使用兜底汇率');
   } catch (error) {
     console.error('[汇率] 获取过程出错:', error);
   }
