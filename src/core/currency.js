@@ -19,12 +19,22 @@ const FALLBACK_RATES = {
 async function getDynamicRates(env) {
   const CACHE_KEY = 'SYSTEM_EXCHANGE_RATES_V2';
   const CACHE_TTL = 86400000; // 24小时
+  let staleRates = null;
 
   try {
     const cached = await env.SUBSCRIPTIONS_KV.get(CACHE_KEY, { type: 'json' });
-    if (cached && cached.ts && cached.rates && (Date.now() - cached.ts < CACHE_TTL)) {
-      return cached.rates;
+    if (cached && cached.rates && typeof cached.rates === 'object') {
+      if (cached.ts && (Date.now() - cached.ts < CACHE_TTL)) {
+        return cached.rates;
+      }
+      // 保留过期缓存作为二级兜底（stale-if-error），主接口临时故障时避免回退到静态默认值
+      staleRates = {
+        ...FALLBACK_RATES,
+        ...cached.rates,
+        'CNY': 1
+      };
     }
+
     const fetchInit = {};
     try {
       if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
@@ -36,25 +46,30 @@ async function getDynamicRates(env) {
     const response = await fetch('https://api.frankfurter.dev/v1/latest?base=CNY', fetchInit);
     if (response.ok) {
       const data = await response.json();
-      const newRates = {
-        ...FALLBACK_RATES,
-        ...(data && data.rates && typeof data.rates === 'object' ? data.rates : {}),
-        'CNY': 1
-      };
+      if (data && data.rates && typeof data.rates === 'object') {
+        const newRates = {
+          ...FALLBACK_RATES,
+          ...data.rates,
+          'CNY': 1
+        };
 
-      await env.SUBSCRIPTIONS_KV.put(CACHE_KEY, JSON.stringify({
-        ts: Date.now(),
-        rates: newRates
-      }));
+        await env.SUBSCRIPTIONS_KV.put(CACHE_KEY, JSON.stringify({
+          ts: Date.now(),
+          rates: newRates
+        }));
 
-      return newRates;
+        return newRates;
+      }
+      console.warn('[汇率] API 返回数据缺少有效 rates');
     } else {
-      console.warn('[汇率] API 请求失败，使用兜底汇率');
+      console.warn(
+        `[汇率] API 请求失败 (HTTP ${response.status})，${staleRates ? '沿用最近缓存汇率' : '使用兜底汇率'}`
+      );
     }
   } catch (error) {
     console.error('[汇率] 获取过程出错:', error);
   }
-  return FALLBACK_RATES;
+  return staleRates || FALLBACK_RATES;
 }
 
 function convertToCNY(amount, currency, rates) {
