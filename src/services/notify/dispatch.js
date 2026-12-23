@@ -19,6 +19,7 @@ import { gotifyChannel } from './gotify.js';
 import { serverChanChannel } from './serverchan.js';
 import { pushplusChannel } from './pushplus.js';
 import { ntfyChannel } from './ntfy.js';
+import { meowpushChannel } from './meowpush.js';
 import { wpushChannel } from './wpush.js';
 import { writeLog } from '../../data/notification-logs.repo.js';
 import { redactSecrets, sanitizeRawForLog } from './channel.js';
@@ -35,6 +36,7 @@ export const ALL_CHANNELS = {
   serverchan: serverChanChannel,
   pushplus: pushplusChannel,
   ntfy: ntfyChannel,
+  meowpush: meowpushChannel,
   wpush: wpushChannel
 };
 

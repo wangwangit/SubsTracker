@@ -22,6 +22,7 @@ async function loginCookie() {
       JWT_SECRET: 'secret-jwt',
       TG_BOT_TOKEN: 'bot-secret',
       TG_CHAT_ID: '111',
+      MEOWPUSH_KEY: 'mpap' + '0'.repeat(26),
       WPUSH_APIKEY: 'wpush-secret',
       WPUSH_CHANNEL: 'feishu',
       WPUSH_TOPIC_CODE: 'topic-1',
@@ -59,6 +60,8 @@ describe('GET /api/config', () => {
     expect(cfg.JWT_SECRET).toBeUndefined();
     expect(cfg.ADMIN_PASSWORD).toBeUndefined();
     expect(cfg.TG_CHAT_ID).toBe('111');
+    expect(cfg.MEOWPUSH_KEY).toBe('');
+    expect(cfg.MEOWPUSH_KEY_CONFIGURED).toBe(true);
     expect(cfg.WPUSH_APIKEY).toBe('');
     expect(cfg.WPUSH_APIKEY_CONFIGURED).toBe(true);
   });
@@ -73,6 +76,7 @@ describe('POST /api/config', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({
+          MEOWPUSH_KEY: '',
           TG_BOT_TOKEN: '',
           TG_CHAT_ID: '222',
           TIMEZONE: 'UTC',
@@ -83,6 +87,7 @@ describe('POST /api/config', () => {
     );
     expect(res.status).toBe(200);
     const stored = await getConfig(env);
+    expect(stored.MEOWPUSH_KEY).toBe('mpap' + '0'.repeat(26));
     expect(stored.TG_BOT_TOKEN).toBe('bot-secret');
     expect(stored.TG_CHAT_ID).toBe('222');
     expect(stored.TIMEZONE).toBe('UTC');
@@ -96,13 +101,14 @@ describe('POST /api/config', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({
-          CLEAR_SECRET_FIELDS: ['TG_BOT_TOKEN'],
+          CLEAR_SECRET_FIELDS: ['TG_BOT_TOKEN', 'MEOWPUSH_KEY'],
           TG_CHAT_ID: '111'
         })
       },
       env
     );
     const stored = await getConfig(env);
+    expect(stored.MEOWPUSH_KEY).toBe('');
     expect(stored.TG_BOT_TOKEN).toBe('');
   });
 
@@ -232,5 +238,23 @@ describe('POST /api/test-notification (WPUSH)', () => {
     expect(body.success).toBe(false);
     expect(body.message).toContain('chat not found');
     expect(body.message).not.toContain('bot-secret');
+  });
+});
+
+describe('POST /api/test-notification (喵Push)', () => {
+  it('优先测试输入的新密钥，不覆盖已保存的密钥', async () => {
+    const cookie = await loginCookie();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      Response.json({ accepted: 1, failed: 0 }));
+    const newKey = 'mpdv' + '1'.repeat(16);
+    for (const key of [newKey, '']) {
+      const response = await app.request('/api/test-notification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ type: 'meowpush', MEOWPUSH_KEY: key })
+      }, env);
+      expect((await response.json()).success).toBe(true);
+      expect(JSON.parse(fetchSpy.mock.lastCall[1].body).key).toBe(key || 'mpap' + '0'.repeat(26));
+    }
   });
 });

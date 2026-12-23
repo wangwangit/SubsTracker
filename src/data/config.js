@@ -39,6 +39,7 @@ const DEFAULT_CONFIG = {
   NTFY_SERVER: 'https://ntfy.sh',
   NTFY_TOPIC: '',
   NTFY_TOKEN: '',
+  MEOWPUSH_KEY: '',
   WPUSH_APIKEY: '',
   WPUSH_CHANNEL: '',
   WPUSH_TOPIC_CODE: ''

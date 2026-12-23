@@ -1,6 +1,6 @@
 # SubsTracker — 订阅管理与提醒系统
 
-基于 **Cloudflare Workers + KV** 的轻量级订阅到期提醒。在网页里管理订阅，到点通过 Telegram / Bark / 企业微信 / ntfy 等 **11 种渠道** 推送，并自带发送与调度日志方便排查。
+基于 **Cloudflare Workers + KV** 的轻量级订阅到期提醒。在网页里管理订阅，到点通过 Telegram / Bark / 企业微信 / ntfy 等 **12 种渠道** 推送，并自带发送与调度日志方便排查。
 
 **适合**：个人自托管、域名/会员/账单到期提醒。  
 **不适合**：多用户协作、复杂企业审批流。
@@ -130,6 +130,7 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 | Bark | Device Key；自建可填 Server |
 | 企业微信 | 群机器人 Webhook |
 | ntfy | Server（默认 ntfy.sh）+ Topic；可选 Token |
+| 喵Push | 支持一键授权，无需额外准备 |
 | WPUSH | API Key；可选 Channel / Topic 编码 |
 | Gotify | Server URL + Application Token |
 | Server酱 / PushPlus | SendKey / Token |
@@ -231,9 +232,9 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 - 多规则提醒、农历周期、自动/手动续订、支付历史  
 - 季/半年快捷、公历月末选项  
 
-### 通知渠道（11）
+### 通知渠道（12）
 
-Telegram · NotifyX · Webhook · 企业微信 · Resend 邮件 · Bark · Gotify · Server酱 · PushPlus · ntfy · **WPUSH**
+Telegram · NotifyX · Webhook · 企业微信 · Resend 邮件 · Bark · Gotify · Server酱 · PushPlus · ntfy · **WPUSH** · 喵Push
 
 ### 可观测
 
