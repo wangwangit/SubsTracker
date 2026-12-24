@@ -90,6 +90,18 @@ it('喵Push 沿用内置渠道密钥输入方式并链接到应用说明', () =>
   expect(configPage).toMatch(/href="https:\/\/docs\.meowpush\.com\/zh\/applications\/"[^>]*>了解更多<\/a>/);
 });
 
+it('喵Push 仅在 HTTPS 或本机 HTTP 显示授权入口', () => {
+  const helper = configPage.match(/function canConnectMeowPush\(\) \{[\s\S]*?\n    \}/)?.[0];
+  expect(helper).toBeTruthy();
+  const supported = new Function('window', helper + '; return canConnectMeowPush();');
+  for (const url of ['https://panel.test', 'http://localhost:8080', 'http://127.0.0.1', 'http://[::1]']) {
+    const location = new URL(url);
+    expect(supported({ location, origin: location.origin })).toBe(true);
+  }
+  expect(supported({ location: new URL('http://192.168.1.10:5700') })).toBe(false);
+  expect(supported({ location: new URL('https://panel.test'), origin: 'null' })).toBe(false);
+});
+
 it('喵Push 授权使用部署来源，保留自定义端口，不携带设置路径或查询串', () => {
   const helper = configPage.match(/function meowpushWebsiteUrl\(\) \{[\s\S]*?\n    \}/)?.[0];
   expect(helper).toBeTruthy();

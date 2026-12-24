@@ -1121,8 +1121,8 @@
       if (window.MeowPushConnect) return Promise.resolve();
       return new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'https://dstatic.meowpush.com/meowpush-app-connect/0.2.0/connect.min.js';
-        script.integrity = 'sha384-rzd5lmmboltmc1/6J6LpWlMI/J6CSsmqs+d3YVyhZ8jiCFh8Kz1Ya4BSie3M95Qu';
+        script.src = 'https://dstatic.meowpush.com/meowpush-app-connect/0.2.1/connect.min.js';
+        script.integrity = 'sha384-cjbXrbDx485i0PkSfLwVMFboOCHTKZzdGhB8gBv52Opcy04Tbf5BBCzPa3v2vRw6';
         script.crossOrigin = 'anonymous';
         script.referrerPolicy = 'no-referrer';
         script.onload = resolve;
@@ -1144,9 +1144,21 @@
       return 'https://github.com/wangwangit/SubsTracker';
     }
 
+    // SDK 按需加载，先按其来源规则判断是否显示连接入口。
+    function canConnectMeowPush() {
+      const { protocol, hostname } = window.location;
+      return window.origin !== 'null' && typeof fetch === 'function' &&
+        typeof AbortController === 'function' && typeof URL === 'function' &&
+        (protocol === 'https:' || (protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)));
+    }
+
     let meowpushConnection;
     const connectButton = document.querySelector('#meowpushConnect button');
     const connectLink = document.querySelector('#meowpushConnect a');
+    if (!canConnectMeowPush()) {
+      document.getElementById('meowpushConnect').remove();
+      document.getElementById('meowpushHelp').firstChild.textContent = '粘贴推送密钥，或配置 HTTPS 访问以使用一键授权。';
+    }
     connectButton.addEventListener('click', async () => {
       if (meowpushConnection) return meowpushConnection.abort();
       const controller = new AbortController();
