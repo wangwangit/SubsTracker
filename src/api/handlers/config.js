@@ -18,7 +18,8 @@ const SECRET_FIELDS = [
   'SERVERCHAN_SENDKEY',
   'PUSHPLUS_TOKEN',
   'NTFY_TOKEN',
-  'WPUSH_APIKEY'
+  'WPUSH_APIKEY',
+  'WXPUSHER_SPT'
 ];
 
 function isConfiguredSecret(value) {
@@ -194,6 +195,8 @@ async function handleUpdateConfig(request, env) {
       WPUSH_APIKEY: mergeSecretField(config, newConfig, 'WPUSH_APIKEY', clearSecretFields),
       WPUSH_CHANNEL: pickString(newConfig, config, 'WPUSH_CHANNEL', ''),
       WPUSH_TOPIC_CODE: pickString(newConfig, config, 'WPUSH_TOPIC_CODE', ''),
+
+      WXPUSHER_SPT: mergeSecretField(config, newConfig, 'WXPUSHER_SPT', clearSecretFields),
 
       ENABLED_NOTIFIERS: Array.isArray(newConfig.ENABLED_NOTIFIERS)
         ? [...new Set(newConfig.ENABLED_NOTIFIERS.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()))]

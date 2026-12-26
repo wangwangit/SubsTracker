@@ -75,15 +75,23 @@ describe('configPage 回归检查', () => {
     expect(configPage).toContain('escapeHtml(hours.join');
   });
 
+  it('WxPusher 支持独立启用、隐藏与清空 SPT、测试通知', () => {
+    expect(configPage).toContain('name="enabledNotifiers" value="wxpusher"');
+    expect(configPage).toContain('type="password" id="wxpusherSpt"');
+    expect(configPage).toContain("wireClearSecretButton('clearWxpusherSpt', 'wxpusherSpt', 'WXPUSHER_SPT')");
+    expect(configPage).toContain("testNotification('wxpusher')");
+  });
+
   it('已移除 30 秒轮询 /api/config 的死代码', () => {
     expect(configPage).not.toContain('timezoneCheckTimer');
   });
 });
 
 describe('notifyLogsPage 回归检查', () => {
-  it('渠道筛选器包含全部 11 个渠道（含 ntfy 与 wpush）', () => {
+  it('渠道筛选器包含 ntfy、WPUSH 与 WxPusher', () => {
     expect(notifyLogsPage).toContain('<option value="ntfy">ntfy</option>');
     expect(notifyLogsPage).toContain('<option value="wpush">WPUSH</option>');
+    expect(notifyLogsPage).toContain('<option value="wxpusher">WxPusher</option>');
   });
 
   it('包含 XSS 转义、请求竞态保护与截断提示', () => {

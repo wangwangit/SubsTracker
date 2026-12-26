@@ -290,6 +290,10 @@
                 <input type="checkbox" name="enabledNotifiers" value="wpush" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
                 <span class="ml-2 text-sm text-gray-700">WPUSH</span>
               </label>
+              <label class="inline-flex items-center">
+                <input type="checkbox" name="enabledNotifiers" value="wxpusher" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                <span class="ml-2 text-sm text-gray-700">WxPusher</span>
+              </label>
             </div>
             <div class="mt-2 flex flex-wrap gap-4">
               <a href="https://www.notifyx.cn/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
@@ -718,6 +722,31 @@
               </button>
             </div>
           </div>
+
+          <div id="wxpusherConfig" class="config-section">
+            <h4 class="text-md font-medium text-gray-900 mb-3">WxPusher 配置</h4>
+            <div class="grid grid-cols-1 gap-4 mb-4">
+              <div>
+                <label for="wxpusherSpt" class="block text-sm font-medium text-gray-700">个人推送令牌（SPT）</label>
+                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <input type="password" id="wxpusherSpt" autocomplete="new-password" placeholder="以 SPT_ 开头，留空保留已保存的令牌" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                  <button type="button" id="clearWxpusherSpt" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
+                    <i class="fas fa-eraser mr-2"></i>清空
+                  </button>
+                </div>
+                <p id="WXPUSHER_SPTStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                <p class="mt-1 text-sm text-gray-500">
+                  按<a href="https://wxpusher.zjiecode.com/docs/spt.html?utm_source=substracker&amp;utm_medium=integration&amp;utm_campaign=substracker-spt&amp;utm_content=guide-spt#get" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800">个人推送教程</a>获取一个 SPT，确认收到测试通知后保存配置。
+                  仅推送固定提示，订阅名称、金额和第三方消息正文不会发送给 WxPusher。
+                </p>
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" id="testWxpusherBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
+                <i class="fas fa-paper-plane mr-2"></i>测试 WxPusher 通知
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="flex justify-end">
@@ -871,6 +900,7 @@
       setSecretStatus('SERVERCHAN_SENDKEY', cfg.SERVERCHAN_SENDKEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('PUSHPLUS_TOKEN', cfg.PUSHPLUS_TOKEN ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('WPUSH_APIKEY', cfg.WPUSH_APIKEY ? '已配置（已隐藏）' : '未配置');
+      setSecretStatus('WXPUSHER_SPT', cfg.WXPUSHER_SPT ? '已配置（已隐藏）' : '未配置');
     }
 
     function wireSecretInput(inputId, key) {
@@ -959,6 +989,7 @@
         document.getElementById('serverchanSendKey').value = '';
         document.getElementById('pushplusToken').value = '';
         if (document.getElementById('wpushApikey')) document.getElementById('wpushApikey').value = '';
+        document.getElementById('wxpusherSpt').value = '';
 
         window.SECRET_CONFIGURED = {
           TG_BOT_TOKEN: config.TG_BOT_TOKEN_CONFIGURED === true,
@@ -973,7 +1004,8 @@
           NTFY_TOKEN: config.NTFY_TOKEN_CONFIGURED === true,
           SERVERCHAN_SENDKEY: config.SERVERCHAN_SENDKEY_CONFIGURED === true,
           PUSHPLUS_TOKEN: config.PUSHPLUS_TOKEN_CONFIGURED === true,
-          WPUSH_APIKEY: config.WPUSH_APIKEY_CONFIGURED === true
+          WPUSH_APIKEY: config.WPUSH_APIKEY_CONFIGURED === true,
+          WXPUSHER_SPT: config.WXPUSHER_SPT_CONFIGURED === true
         };
 
         updateAllSecretStatus();
@@ -1095,9 +1127,10 @@
       const serverchanConfig = document.getElementById('serverchanConfig');
       const pushplusConfig = document.getElementById('pushplusConfig');
       const wpushConfig = document.getElementById('wpushConfig');
+      const wxpusherConfig = document.getElementById('wxpusherConfig');
 
       // 重置所有配置区域
-      [telegramConfig, notifyxConfig, webhookConfig, wechatbotConfig, emailConfig, barkConfig, gotifyConfig, serverchanConfig, pushplusConfig, ntfyConfig, wpushConfig].forEach(config => {
+      [telegramConfig, notifyxConfig, webhookConfig, wechatbotConfig, emailConfig, barkConfig, gotifyConfig, serverchanConfig, pushplusConfig, ntfyConfig, wpushConfig, wxpusherConfig].forEach(config => {
         config.classList.remove('active', 'inactive');
         config.classList.add('inactive');
       });
@@ -1137,6 +1170,9 @@
         } else if (type === 'wpush' && wpushConfig) {
           wpushConfig.classList.remove('inactive');
           wpushConfig.classList.add('active');
+        } else if (type === 'wxpusher' && wxpusherConfig) {
+          wxpusherConfig.classList.remove('inactive');
+          wxpusherConfig.classList.add('active');
         }
       });
     }
@@ -1177,6 +1213,7 @@
         SERVERCHAN_SENDKEY: document.getElementById('serverchanSendKey').value.trim(),
         PUSHPLUS_TOKEN: document.getElementById('pushplusToken').value.trim(),
         WPUSH_APIKEY: (document.getElementById('wpushApikey') && document.getElementById('wpushApikey').value.trim()) || '',
+        WXPUSHER_SPT: document.getElementById('wxpusherSpt').value.trim(),
 
         // 非敏感字段正常提交
         TG_CHAT_ID: document.getElementById('tgChatId').value.trim(),
@@ -1271,6 +1308,10 @@
     });
     
     async function testNotification(type) {
+      if (type === 'wxpusher' && CLEAR_SECRET_FIELDS.has('WXPUSHER_SPT')) {
+        showToast('已标记清空，请输入新的 SPT 再测试', 'warning');
+        return;
+      }
       const buttonId = type === 'telegram' ? 'testTelegramBtn' :
                       type === 'notifyx' ? 'testNotifyXBtn' :
                       type === 'wechatbot' ? 'testWechatBotBtn' :
@@ -1280,6 +1321,7 @@
                       type === 'serverchan' ? 'testServerchanBtn' :
                       type === 'pushplus' ? 'testPushplusBtn' :
                       type === 'ntfy' ? 'testNtfyBtn' :
+                      type === 'wxpusher' ? 'testWxpusherBtn' :
                       type === 'wpush' ? 'testWpushBtn' : 'testWebhookBtn';
       const button = document.getElementById(buttonId);
       if (!button) {
@@ -1296,6 +1338,7 @@
                           type === 'serverchan' ? 'Server酱' :
                           type === 'pushplus' ? 'PushPlus' :
                           type === 'ntfy' ? 'ntfy' :
+                          type === 'wxpusher' ? 'WxPusher' :
                           type === 'wpush' ? 'WPUSH' : 'Webhook 通知';
 
       button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>测试中...';
@@ -1373,6 +1416,9 @@
         if (key) config.WPUSH_APIKEY = key;
         config.WPUSH_CHANNEL = (document.getElementById('wpushChannel') && document.getElementById('wpushChannel').value.trim()) || '';
         config.WPUSH_TOPIC_CODE = (document.getElementById('wpushTopicCode') && document.getElementById('wpushTopicCode').value.trim()) || '';
+      } else if (type === 'wxpusher') {
+        const spt = document.getElementById('wxpusherSpt').value.trim();
+        if (spt) config.WXPUSHER_SPT = spt;
       }
 
       try {
@@ -1454,6 +1500,10 @@
       });
     }
 
+    document.getElementById('testWxpusherBtn').addEventListener('click', () => {
+      testNotification('wxpusher');
+    });
+
     document.getElementById('generateThirdPartyToken').addEventListener('click', () => {
       try {
         // 生成 32 位随机令牌，避免出现特殊字符，方便写入 URL
@@ -1486,6 +1536,7 @@
       wireSecretInput('serverchanSendKey', 'SERVERCHAN_SENDKEY');
       wireSecretInput('pushplusToken', 'PUSHPLUS_TOKEN');
       if (document.getElementById('wpushApikey')) wireSecretInput('wpushApikey', 'WPUSH_APIKEY');
+      wireSecretInput('wxpusherSpt', 'WXPUSHER_SPT');
 
       wireClearSecretButton('clearTgBotToken', 'tgBotToken', 'TG_BOT_TOKEN');
       wireClearSecretButton('clearNotifyxApiKey', 'notifyxApiKey', 'NOTIFYX_API_KEY');
@@ -1500,6 +1551,7 @@
       wireClearSecretButton('clearServerchanSendKey', 'serverchanSendKey', 'SERVERCHAN_SENDKEY');
       wireClearSecretButton('clearPushplusToken', 'pushplusToken', 'PUSHPLUS_TOKEN');
       if (document.getElementById('clearWpushApikey')) wireClearSecretButton('clearWpushApikey', 'wpushApikey', 'WPUSH_APIKEY');
+      wireClearSecretButton('clearWxpusherSpt', 'wxpusherSpt', 'WXPUSHER_SPT');
 
       loadConfig();
 

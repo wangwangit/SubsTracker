@@ -23,6 +23,7 @@ async function loginCookie() {
       TG_BOT_TOKEN: 'bot-secret',
       TG_CHAT_ID: '111',
       WPUSH_APIKEY: 'wpush-secret',
+      WXPUSHER_SPT: 'SPT_saved',
       WPUSH_CHANNEL: 'feishu',
       WPUSH_TOPIC_CODE: 'topic-1',
       TIMEZONE: 'Asia/Shanghai'
@@ -61,6 +62,8 @@ describe('GET /api/config', () => {
     expect(cfg.TG_CHAT_ID).toBe('111');
     expect(cfg.WPUSH_APIKEY).toBe('');
     expect(cfg.WPUSH_APIKEY_CONFIGURED).toBe(true);
+    expect(cfg.WXPUSHER_SPT).toBe('');
+    expect(cfg.WXPUSHER_SPT_CONFIGURED).toBe(true);
   });
 });
 
@@ -74,6 +77,7 @@ describe('POST /api/config', () => {
         headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({
           TG_BOT_TOKEN: '',
+          WXPUSHER_SPT: '',
           TG_CHAT_ID: '222',
           TIMEZONE: 'UTC',
           ENABLED_NOTIFIERS: ['telegram']
@@ -84,6 +88,7 @@ describe('POST /api/config', () => {
     expect(res.status).toBe(200);
     const stored = await getConfig(env);
     expect(stored.TG_BOT_TOKEN).toBe('bot-secret');
+    expect(stored.WXPUSHER_SPT).toBe('SPT_saved');
     expect(stored.TG_CHAT_ID).toBe('222');
     expect(stored.TIMEZONE).toBe('UTC');
   });
@@ -96,7 +101,7 @@ describe('POST /api/config', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({
-          CLEAR_SECRET_FIELDS: ['TG_BOT_TOKEN'],
+          CLEAR_SECRET_FIELDS: ['TG_BOT_TOKEN', 'WXPUSHER_SPT'],
           TG_CHAT_ID: '111'
         })
       },
@@ -104,6 +109,7 @@ describe('POST /api/config', () => {
     );
     const stored = await getConfig(env);
     expect(stored.TG_BOT_TOKEN).toBe('');
+    expect(stored.WXPUSHER_SPT).toBe('');
   });
 
   it('无效时区返回 400；空 PAYMENT_HISTORY_LIMIT 不误重置为 10；非法通知小时被过滤', async () => {
@@ -232,5 +238,35 @@ describe('POST /api/test-notification (WPUSH)', () => {
     expect(body.success).toBe(false);
     expect(body.message).toContain('chat not found');
     expect(body.message).not.toContain('bot-secret');
+  });
+});
+
+describe('POST /api/test-notification (WxPusher)', () => {
+  it('测试时优先使用输入值，留空才复用已保存的 SPT，不覆盖配置', async () => {
+    const cookie = await loginCookie();
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ code: 1000, data: [{ code: 1000 }] }))
+    );
+    for (const token of ['SPT_temporary', '']) {
+      const res = await app.request('/api/test-notification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ type: 'wxpusher', WXPUSHER_SPT: token })
+      }, env);
+      const reply = await res.json();
+      expect(reply.success).toBe(true);
+      expect(JSON.stringify(reply)).not.toContain('SPT_');
+      const body = JSON.parse(spy.mock.lastCall[1].body);
+      expect(body.spt).toBe(token || 'SPT_saved');
+      expect(body.content).toContain('测试通知');
+    }
+    const invalid = await app.request('/api/test-notification', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ type: 'wxpusher', WXPUSHER_SPT: ['SPT_a', 'SPT_b'] })
+    }, env);
+    expect((await invalid.json()).success).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect((await getConfig(env)).WXPUSHER_SPT).toBe('SPT_saved');
   });
 });

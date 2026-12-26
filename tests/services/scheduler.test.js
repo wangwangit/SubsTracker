@@ -400,3 +400,33 @@ describe('调度器 - 写入日志', () => {
     expect(usd.paymentHistory[0].currency).toBe('USD');
   });
 });
+
+describe('调度器 - WxPusher 到期提醒', () => {
+  it('收件人失败时可重试，受理成功后同一规则去重', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-24T00:00:00.000Z'));
+    await setConfig({
+      JWT_SECRET: 'synthetic',
+      TIMEZONE: 'Asia/Shanghai',
+      ENABLED_NOTIFIERS: ['wxpusher'],
+      WXPUSHER_SPT: 'SPT_synthetic'
+    });
+    await subRepo.save(env, {
+      id: 's-wxpusher', name: '示例订阅', isActive: true, autoRenew: false,
+      expiryDate: '2026-05-25T03:00:00.000Z'
+    });
+    await remindersRepo.replaceForSubscription(env, 's-wxpusher', [
+      remindersRepo.normalizeRule({ type: 'before_expiry', value: 1, unit: 'days' })
+    ]);
+
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 1000, data: [{ code: 1001 }] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 1000, data: [{ code: 1000 }] })));
+    expect((await checkExpiringSubscriptions(env)).sentCount).toBe(0);
+    expect((await checkExpiringSubscriptions(env)).sentCount).toBe(1);
+    expect((await checkExpiringSubscriptions(env)).dedupedCount).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(spy.mock.calls[0][1].body).content).toContain('订阅到期');
+    expect(spy.mock.calls[0][1].body).not.toContain('示例订阅');
+  });
+});

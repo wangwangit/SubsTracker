@@ -25,6 +25,7 @@ async function loginCookie() {
       ADMIN_PASSWORD: 'password',
       JWT_SECRET: 'test-jwt-secret',
       TG_BOT_TOKEN: 'secret-token-value',
+      WXPUSHER_SPT: 'SPT_synthetic',
       TG_CHAT_ID: '12345',
       TIMEZONE: 'Asia/Shanghai'
     })
@@ -70,6 +71,7 @@ describe('GET /api/backup', () => {
     expect(backup.format).toBe('substracker-backup');
     expect(backup.includeSecrets).toBe(false);
     expect(backup.config.TG_BOT_TOKEN).toBe('');
+    expect(backup.config.WXPUSHER_SPT).toBe('');
     expect(backup.config.JWT_SECRET).toBeUndefined();
     expect(backup.config.ADMIN_PASSWORD).toBeUndefined();
     expect(backup.config.TG_CHAT_ID).toBe('12345');

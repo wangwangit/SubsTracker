@@ -21,6 +21,7 @@ import { gotifyChannel } from '../../../src/services/notify/gotify.js';
 import { serverChanChannel, resolveServerChanEndpoint } from '../../../src/services/notify/serverchan.js';
 import { pushplusChannel } from '../../../src/services/notify/pushplus.js';
 import { wpushChannel } from '../../../src/services/notify/wpush.js';
+import { wxpusherChannel } from '../../../src/services/notify/wxpusher.js';
 import { emailChannel } from '../../../src/services/notify/email.js';
 import { webhookChannel } from '../../../src/services/notify/webhook.js';
 import { dispatch, ALL_CHANNELS, testChannel } from '../../../src/services/notify/dispatch.js';
@@ -318,9 +319,9 @@ describe('testChannel', () => {
 });
 
 describe('注册表完整性', () => {
-  it('ALL_CHANNELS 包含 11 个渠道', () => {
+  it('ALL_CHANNELS 包含 12 个渠道', () => {
     expect(Object.keys(ALL_CHANNELS).sort()).toEqual(
-      ['bark', 'email', 'gotify', 'notifyx', 'ntfy', 'pushplus', 'serverchan', 'telegram', 'webhook', 'wechatbot', 'wpush'].sort()
+      ['bark', 'email', 'gotify', 'notifyx', 'ntfy', 'pushplus', 'serverchan', 'telegram', 'webhook', 'wechatbot', 'wpush', 'wxpusher'].sort()
     );
   });
 
@@ -709,5 +710,76 @@ describe('渠道边界加固与脱敏回归测试', () => {
     const logs = await query(env, { subId: 'redact-sub' });
     expect(logs).toHaveLength(1);
     expect(JSON.stringify(logs)).not.toContain(token);
+  });
+});
+
+describe('wxpusherChannel', () => {
+  const config = { WXPUSHER_SPT: 'SPT_synthetic' };
+  const accepted = { code: 1000, success: true, data: [{ code: 1000 }] };
+
+  it('缺少、格式错误或多个 SPT 时不发请求', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected fetch'));
+    for (const token of [undefined, '', 'SPT_', 'AT_test', ['SPT_a'], 'SPT_a,SPT_b', 'SPT_a SPT_b']) {
+      expect((await wxpusherChannel.test({ WXPUSHER_SPT: token })).success).toBe(false);
+    }
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('定时通知只向固定地址发送一条提示，不跟随重定向、不转发订阅明细', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(accepted));
+    const res = await wxpusherChannel.send(
+      { title: '私人订阅', content: '费用明细', metadata: { daysRemaining: 7, tags: ['账户'] } },
+      config
+    );
+    expect(res.success).toBe(true);
+    expect(spy).toHaveBeenCalledOnce();
+    const [url, init] = spy.mock.calls[0];
+    expect(url).toBe('https://wxpusher.zjiecode.com/api/send/message/simple-push');
+    expect(init).toMatchObject({ method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' } });
+    expect(JSON.parse(init.body)).toEqual({
+      spt: config.WXPUSHER_SPT,
+      contentType: 1,
+      content: '有订阅到期或续费提醒，请打开 SubsTracker 查看。'
+    });
+  });
+
+  it('HTTP、业务或唯一收件人状态异常均不能算成功', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch');
+    for (const response of [
+      jsonResponse(accepted, { status: 307 }),
+      jsonResponse(accepted, { status: 500 }),
+      new Response('invalid json'),
+      jsonResponse(null),
+      jsonResponse({ ...accepted, code: 1001 }),
+      jsonResponse({ ...accepted, success: false }),
+      jsonResponse({ code: 1000 }),
+      jsonResponse({ code: 1000, data: [] }),
+      jsonResponse({ code: 1000, data: [{ code: 1001 }] }),
+      jsonResponse({ code: 1000, data: [{ code: 1000, success: false }] }),
+      jsonResponse({ code: 1000, data: [{ code: 1000 }, { code: 1000 }] })
+    ]) {
+      spy.mockResolvedValueOnce(response);
+      expect((await testChannel('wxpusher', config)).success).toBe(false);
+    }
+  });
+
+  it('第三方通知正文不外发，日志不记响应内容或异常中的令牌', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({ code: 1001, msg: config.WXPUSHER_SPT, uid: 'hidden-user' }))
+      .mockRejectedValueOnce(new Error(config.WXPUSHER_SPT));
+    const res = await dispatch(
+      { title: '用户标题', content: '用户正文' },
+      { ...config, ENABLED_NOTIFIERS: ['wxpusher'] },
+      { env, subId: 'synthetic' }
+    );
+    expect(res.failedCount).toBe(1);
+    expect(spy.mock.calls[0][1].body).not.toContain('用户');
+    const logs = await query(env, { subId: 'synthetic' });
+    expect(logs).toHaveLength(1);
+    expect(JSON.stringify(logs)).not.toContain(config.WXPUSHER_SPT);
+    expect(JSON.stringify(logs)).not.toContain('hidden-user');
+    const error = await wxpusherChannel.test(config);
+    expect(error.success).toBe(false);
+    expect(JSON.stringify(error)).not.toContain(config.WXPUSHER_SPT);
   });
 });

@@ -20,6 +20,7 @@ import { serverChanChannel } from './serverchan.js';
 import { pushplusChannel } from './pushplus.js';
 import { ntfyChannel } from './ntfy.js';
 import { wpushChannel } from './wpush.js';
+import { wxpusherChannel } from './wxpusher.js';
 import { writeLog } from '../../data/notification-logs.repo.js';
 import { redactSecrets, sanitizeRawForLog } from './channel.js';
 
@@ -35,7 +36,8 @@ export const ALL_CHANNELS = {
   serverchan: serverChanChannel,
   pushplus: pushplusChannel,
   ntfy: ntfyChannel,
-  wpush: wpushChannel
+  wpush: wpushChannel,
+  wxpusher: wxpusherChannel
 };
 
 /**

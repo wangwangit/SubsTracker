@@ -16,7 +16,8 @@ const CHANNEL_LABELS = {
   serverchan: 'Server酱通知',
   pushplus: 'PushPlus 通知',
   ntfy: 'ntfy 通知',
-  wpush: 'WPUSH 通知'
+  wpush: 'WPUSH 通知',
+  wxpusher: 'WxPusher 通知'
 };
 
 /**
@@ -207,9 +208,17 @@ async function handleTestNotification(request, env) {
         WPUSH_CHANNEL: pickOptionalText(body.WPUSH_CHANNEL, config.WPUSH_CHANNEL),
         WPUSH_TOPIC_CODE: pickOptionalText(body.WPUSH_TOPIC_CODE, config.WPUSH_TOPIC_CODE)
       };
+    } else if (type === 'wxpusher') {
+      const spt = body.WXPUSHER_SPT;
+      testConfig = {
+        ...config,
+        WXPUSHER_SPT: pickSecret(spt, config.WXPUSHER_SPT, spt === undefined || typeof spt === 'string')
+      };
     }
 
-    const result = await channel.send({ title, content }, testConfig);
+    const result = type === 'wxpusher'
+      ? await channel.test(testConfig)
+      : await channel.send({ title, content }, testConfig);
     const success = !!result.success;
     const safeError = result.error ? redactSecrets(result.error, testConfig) : '请检查配置';
     const message = success ? `${label}发送成功` : `${label}发送失败: ${safeError}`;
