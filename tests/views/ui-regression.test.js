@@ -80,9 +80,51 @@ describe('configPage 回归检查', () => {
   });
 });
 
+it('喵Push 沿用内置渠道密钥输入方式并链接到应用说明', () => {
+  expect(configPage).toMatch(/type="text" id="meowpushKey"[^>]+autocomplete="new-password"/);
+  expect(configPage).toMatch(/id="meowpushKey"[^>]*>\s*<div[^>]*>\s*<div id="meowpushConnect"/);
+  expect(configPage).toMatch(/id="meowpushHelp"[^>]*>[^<]+。<a /);
+  expect(configPage).toContain("iconUrl: 'https://dstatic.meowpush.com/third-party-res/icons/substracker.png'");
+  expect(configPage).toMatch(/for="meowpushKey"[^>]*>推送密钥<\/label>/);
+  expect(configPage).toMatch(/href="https:\/\/meowpush\.com\/"[^>]*>\s*<i[^>]*><\/i> 喵Push官网/);
+  expect(configPage).toMatch(/href="https:\/\/docs\.meowpush\.com\/zh\/applications\/"[^>]*>了解更多<\/a>/);
+});
+
+it('喵Push 仅在 HTTPS 或本机 HTTP 显示授权入口', () => {
+  const helper = configPage.match(/function canConnectMeowPush\(\) \{[\s\S]*?\n    \}/)?.[0];
+  expect(helper).toBeTruthy();
+  const supported = new Function('window', helper + '; return canConnectMeowPush();');
+  for (const url of ['https://panel.test', 'http://localhost:8080', 'http://127.0.0.1', 'http://[::1]']) {
+    const location = new URL(url);
+    expect(supported({ location, origin: location.origin })).toBe(true);
+  }
+  expect(supported({ location: new URL('http://192.168.1.10:5700') })).toBe(false);
+  expect(supported({ location: new URL('https://panel.test'), origin: 'null' })).toBe(false);
+});
+
+it('喵Push 授权使用部署来源，保留自定义端口，不携带设置路径或查询串', () => {
+  const helper = configPage.match(/function meowpushWebsiteUrl\(\) \{[\s\S]*?\n    \}/)?.[0];
+  expect(helper).toBeTruthy();
+  const resolve = new Function('window', helper + '; return meowpushWebsiteUrl();');
+  for (const href of [
+    'https://example.org:9443/admin/config?tab=key#form', 'http://192.168.1.25:8787/',
+    'http://127.0.0.2:8123/', 'https://[::1]:8443/', 'https://localhost.example.org/', 'https://dev.localhost/'
+  ]) {
+    const location = new URL(href);
+    expect(resolve({ location })).toBe(location.origin);
+  }
+  for (const origin of [
+    undefined, 'null', 'file:', 'ftp://example.org',
+    'http://localhost', 'https://LOCALHOST:8787', 'http://127.0.0.1:8123', 'https://127.0.0.1'
+  ]) {
+    expect(resolve({ location: { origin } })).toBe('https://github.com/wangwangit/SubsTracker');
+  }
+});
+
 describe('notifyLogsPage 回归检查', () => {
-  it('渠道筛选器包含全部 11 个渠道（含 ntfy 与 wpush）', () => {
+  it('渠道筛选器包含全部 12 个渠道（含喵Push）', () => {
     expect(notifyLogsPage).toContain('<option value="ntfy">ntfy</option>');
+    expect(notifyLogsPage).toContain('<option value="meowpush">喵Push</option>');
     expect(notifyLogsPage).toContain('<option value="wpush">WPUSH</option>');
   });
 

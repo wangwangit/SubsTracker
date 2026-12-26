@@ -16,6 +16,7 @@ const CHANNEL_LABELS = {
   serverchan: 'Server酱通知',
   pushplus: 'PushPlus 通知',
   ntfy: 'ntfy 通知',
+  meowpush: '喵Push 通知',
   wpush: 'WPUSH 通知'
 };
 
@@ -200,6 +201,8 @@ async function handleTestNotification(request, env) {
         NTFY_TOPIC: pickNonEmptyText(body.NTFY_TOPIC, config.NTFY_TOPIC),
         NTFY_TOKEN: pickSecret(body.NTFY_TOKEN, config.NTFY_TOKEN, !originChanged)
       };
+    } else if (type === 'meowpush') {
+      testConfig = { MEOWPUSH_KEY: pickSecret(body.MEOWPUSH_KEY, config.MEOWPUSH_KEY) };
     } else if (type === 'wpush') {
       testConfig = {
         ...config,

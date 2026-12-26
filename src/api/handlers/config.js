@@ -18,6 +18,7 @@ const SECRET_FIELDS = [
   'SERVERCHAN_SENDKEY',
   'PUSHPLUS_TOKEN',
   'NTFY_TOKEN',
+  'MEOWPUSH_KEY',
   'WPUSH_APIKEY'
 ];
 
@@ -191,6 +192,7 @@ async function handleUpdateConfig(request, env) {
       NTFY_TOPIC: pickString(newConfig, config, 'NTFY_TOPIC', ''),
       NTFY_TOKEN: mergeSecretField(config, newConfig, 'NTFY_TOKEN', clearSecretFields),
 
+      MEOWPUSH_KEY: mergeSecretField(config, newConfig, 'MEOWPUSH_KEY', clearSecretFields),
       WPUSH_APIKEY: mergeSecretField(config, newConfig, 'WPUSH_APIKEY', clearSecretFields),
       WPUSH_CHANNEL: pickString(newConfig, config, 'WPUSH_CHANNEL', ''),
       WPUSH_TOPIC_CODE: pickString(newConfig, config, 'WPUSH_TOPIC_CODE', ''),

@@ -290,6 +290,10 @@
                 <input type="checkbox" name="enabledNotifiers" value="wpush" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
                 <span class="ml-2 text-sm text-gray-700">WPUSH</span>
               </label>
+              <label class="inline-flex items-center">
+                <input type="checkbox" name="enabledNotifiers" value="meowpush" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                <span class="ml-2 text-sm text-gray-700">喵Push</span>
+              </label>
             </div>
             <div class="mt-2 flex flex-wrap gap-4">
               <a href="https://www.notifyx.cn/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
@@ -315,6 +319,9 @@
               </a>
               <a href="https://wpush.cn/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
                 <i class="fas fa-external-link-alt ml-1"></i> WPUSH官网
+              </a>
+              <a href="https://meowpush.com/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
+                <i class="fas fa-external-link-alt ml-1"></i> 喵Push官网
               </a>
             </div>
           </div>
@@ -676,6 +683,28 @@
             </div>
           </div>
 
+          <div id="meowpushConfig" class="config-section">
+            <h4 class="text-md font-medium text-gray-900 mb-3">喵Push 配置</h4>
+            <label for="meowpushKey" class="block text-sm font-medium text-gray-700">推送密钥</label>
+            <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
+              <input type="text" id="meowpushKey" aria-describedby="MEOWPUSH_KEYStatus meowpushHelp" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 min-w-0 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+              <div class="flex flex-wrap items-center gap-3">
+                <div id="meowpushConnect" class="flex flex-wrap items-center gap-3">
+                  <button type="button" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">连接喵Push</button>
+                  <a hidden target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">继续授权</a>
+                </div>
+                <button type="button" id="clearMeowPushKey" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">清空</button>
+              </div>
+            </div>
+            <p id="MEOWPUSH_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+            <p id="meowpushHelp" class="mt-1 text-sm text-gray-500">可授权获取密钥，也可手动粘贴。<a href="https://docs.meowpush.com/zh/applications/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 whitespace-nowrap">了解更多</a></p>
+            <div class="mt-4 flex justify-end">
+              <button type="button" id="testMeowPushBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
+                <i class="fas fa-paper-plane mr-2"></i>测试喵Push 通知
+              </button>
+            </div>
+          </div>
+
           <div id="wpushConfig" class="config-section">
             <h4 class="text-md font-medium text-gray-900 mb-3">WPUSH 配置</h4>
             <div class="grid grid-cols-1 gap-4 mb-4">
@@ -870,6 +899,7 @@
       setSecretStatus('NTFY_TOKEN', cfg.NTFY_TOKEN ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('SERVERCHAN_SENDKEY', cfg.SERVERCHAN_SENDKEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('PUSHPLUS_TOKEN', cfg.PUSHPLUS_TOKEN ? '已配置（已隐藏）' : '未配置');
+      setSecretStatus('MEOWPUSH_KEY', cfg.MEOWPUSH_KEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('WPUSH_APIKEY', cfg.WPUSH_APIKEY ? '已配置（已隐藏）' : '未配置');
     }
 
@@ -958,6 +988,8 @@
         if (document.getElementById('ntfyToken')) document.getElementById('ntfyToken').value = '';
         document.getElementById('serverchanSendKey').value = '';
         document.getElementById('pushplusToken').value = '';
+        meowpushConnection?.abort();
+        document.getElementById('meowpushKey').value = '';
         if (document.getElementById('wpushApikey')) document.getElementById('wpushApikey').value = '';
 
         window.SECRET_CONFIGURED = {
@@ -973,6 +1005,7 @@
           NTFY_TOKEN: config.NTFY_TOKEN_CONFIGURED === true,
           SERVERCHAN_SENDKEY: config.SERVERCHAN_SENDKEY_CONFIGURED === true,
           PUSHPLUS_TOKEN: config.PUSHPLUS_TOKEN_CONFIGURED === true,
+          MEOWPUSH_KEY: config.MEOWPUSH_KEY_CONFIGURED === true,
           WPUSH_APIKEY: config.WPUSH_APIKEY_CONFIGURED === true
         };
 
@@ -1083,7 +1116,100 @@
       }
     }
     
+    // 手动填写密钥不依赖 SDK。仅在点击连接后加载指定版本并校验完整性。
+    function loadMeowPushSdk(signal) {
+      if (window.MeowPushConnect) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://dstatic.meowpush.com/meowpush-app-connect/0.2.1/connect.min.js';
+        script.integrity = 'sha384-cjbXrbDx485i0PkSfLwVMFboOCHTKZzdGhB8gBv52Opcy04Tbf5BBCzPa3v2vRw6';
+        script.crossOrigin = 'anonymous';
+        script.referrerPolicy = 'no-referrer';
+        script.onload = resolve;
+        script.onerror = reject;
+        signal.addEventListener('abort', () => { script.remove(); reject(); }, { once: true });
+        document.head.appendChild(script);
+      });
+    }
+
+    function meowpushWebsiteUrl() {
+      try {
+        const { protocol, hostname, origin } = new URL(window.location.origin);
+        if ((protocol === 'http:' || protocol === 'https:') && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+          return origin;
+        }
+      } catch {
+        // 不透明来源（如 "null"）没有可用的部署地址。
+      }
+      return 'https://github.com/wangwangit/SubsTracker';
+    }
+
+    // SDK 按需加载，先按其来源规则判断是否显示连接入口。
+    function canConnectMeowPush() {
+      const { protocol, hostname } = window.location;
+      return window.origin !== 'null' && typeof fetch === 'function' &&
+        typeof AbortController === 'function' && typeof URL === 'function' &&
+        (protocol === 'https:' || (protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)));
+    }
+
+    let meowpushConnection;
+    const connectButton = document.querySelector('#meowpushConnect button');
+    const connectLink = document.querySelector('#meowpushConnect a');
+    if (!canConnectMeowPush()) {
+      document.getElementById('meowpushConnect').remove();
+      document.getElementById('meowpushHelp').firstChild.textContent = '粘贴推送密钥，或配置 HTTPS 访问以使用一键授权。';
+    }
+    connectButton.addEventListener('click', async () => {
+      if (meowpushConnection) return meowpushConnection.abort();
+      const controller = new AbortController();
+      meowpushConnection = controller;
+      const originalClass = connectButton.className;
+      connectButton.className = 'px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 whitespace-nowrap';
+      connectButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>取消等待';
+      connectButton.setAttribute('aria-busy', 'true');
+      function resetConnection() {
+        if (meowpushConnection !== controller) return;
+        meowpushConnection = null;
+        connectButton.className = originalClass;
+        connectButton.textContent = '连接喵Push';
+        connectButton.removeAttribute('aria-busy');
+        connectLink.hidden = true;
+        connectLink.removeAttribute('href');
+      }
+      controller.signal.addEventListener('abort', resetConnection, { once: true });
+      try {
+        await loadMeowPushSdk(controller.signal);
+        if (controller.signal.aborted) return;
+        const { pushKey } = await window.MeowPushConnect.connect({
+          locale: 'zh-CN',
+          application: {
+            name: 'SubsTracker',
+            description: '接收订阅到期提醒',
+            websiteUrl: meowpushWebsiteUrl(),
+            iconUrl: 'https://dstatic.meowpush.com/third-party-res/icons/substracker.png'
+          },
+          signal: controller.signal,
+          onAuthorizationRequired({ url }) {
+            if (controller.signal.aborted) return;
+            connectLink.href = url;
+            connectLink.hidden = false;
+          }
+        });
+        if (controller.signal.aborted) return;
+        const input = document.getElementById('meowpushKey');
+        input.value = pushKey;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      } catch {
+        if (!controller.signal.aborted) showToast('连接失败，请重试或手动填写推送密钥', 'error');
+      } finally {
+        resetConnection();
+      }
+    });
+
     function toggleNotificationConfigs(enabledNotifiers) {
+      const meowpushConfig = document.getElementById('meowpushConfig');
+      connectButton.disabled = !enabledNotifiers.includes('meowpush');
+      if (connectButton.disabled) meowpushConnection?.abort();
       const telegramConfig = document.getElementById('telegramConfig');
       const ntfyConfig = document.getElementById('ntfyConfig');
       const notifyxConfig = document.getElementById('notifyxConfig');
@@ -1097,7 +1223,7 @@
       const wpushConfig = document.getElementById('wpushConfig');
 
       // 重置所有配置区域
-      [telegramConfig, notifyxConfig, webhookConfig, wechatbotConfig, emailConfig, barkConfig, gotifyConfig, serverchanConfig, pushplusConfig, ntfyConfig, wpushConfig].forEach(config => {
+      [telegramConfig, notifyxConfig, webhookConfig, wechatbotConfig, emailConfig, barkConfig, gotifyConfig, serverchanConfig, pushplusConfig, ntfyConfig, meowpushConfig, wpushConfig].forEach(config => {
         config.classList.remove('active', 'inactive');
         config.classList.add('inactive');
       });
@@ -1134,6 +1260,9 @@
         } else if (type === 'pushplus') {
           pushplusConfig.classList.remove('inactive');
           pushplusConfig.classList.add('active');
+        } else if (type === 'meowpush') {
+          meowpushConfig.classList.remove('inactive');
+          meowpushConfig.classList.add('active');
         } else if (type === 'wpush' && wpushConfig) {
           wpushConfig.classList.remove('inactive');
           wpushConfig.classList.add('active');
@@ -1176,6 +1305,7 @@
         GOTIFY_APP_TOKEN: document.getElementById('gotifyAppToken').value.trim(),
         SERVERCHAN_SENDKEY: document.getElementById('serverchanSendKey').value.trim(),
         PUSHPLUS_TOKEN: document.getElementById('pushplusToken').value.trim(),
+        MEOWPUSH_KEY: document.getElementById('meowpushKey').value.trim(),
         WPUSH_APIKEY: (document.getElementById('wpushApikey') && document.getElementById('wpushApikey').value.trim()) || '',
 
         // 非敏感字段正常提交
@@ -1280,6 +1410,7 @@
                       type === 'serverchan' ? 'testServerchanBtn' :
                       type === 'pushplus' ? 'testPushplusBtn' :
                       type === 'ntfy' ? 'testNtfyBtn' :
+                      type === 'meowpush' ? 'testMeowPushBtn' :
                       type === 'wpush' ? 'testWpushBtn' : 'testWebhookBtn';
       const button = document.getElementById(buttonId);
       if (!button) {
@@ -1296,6 +1427,7 @@
                           type === 'serverchan' ? 'Server酱' :
                           type === 'pushplus' ? 'PushPlus' :
                           type === 'ntfy' ? 'ntfy' :
+                          type === 'meowpush' ? '喵Push' :
                           type === 'wpush' ? 'WPUSH' : 'Webhook 通知';
 
       button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>测试中...';
@@ -1368,6 +1500,8 @@
           button.disabled = false;
           return;
         }
+      } else if (type === 'meowpush') {
+        config.MEOWPUSH_KEY = document.getElementById('meowpushKey').value.trim();
       } else if (type === 'wpush') {
         const key = document.getElementById('wpushApikey') && document.getElementById('wpushApikey').value.trim();
         if (key) config.WPUSH_APIKEY = key;
@@ -1447,6 +1581,14 @@
       });
     }
 
+    document.getElementById('testMeowPushBtn').addEventListener('click', () => {
+      if (CLEAR_SECRET_FIELDS.has('MEOWPUSH_KEY')) {
+        showToast('密钥已标记清空，请先连接或填写新密钥', 'warning');
+        return;
+      }
+      testNotification('meowpush');
+    });
+
     const testWpushBtn = document.getElementById('testWpushBtn');
     if (testWpushBtn) {
       testWpushBtn.addEventListener('click', () => {
@@ -1473,6 +1615,9 @@
 
     window.addEventListener('load', () => {
       // 绑定敏感字段输入/清空按钮
+      wireSecretInput('meowpushKey', 'MEOWPUSH_KEY');
+      document.getElementById('clearMeowPushKey').addEventListener('click', () => meowpushConnection?.abort());
+      document.getElementById('meowpushKey').addEventListener('input', () => meowpushConnection?.abort());
       wireSecretInput('tgBotToken', 'TG_BOT_TOKEN');
       wireSecretInput('notifyxApiKey', 'NOTIFYX_API_KEY');
       wireSecretInput('webhookUrl', 'WEBHOOK_URL');
@@ -1487,6 +1632,7 @@
       wireSecretInput('pushplusToken', 'PUSHPLUS_TOKEN');
       if (document.getElementById('wpushApikey')) wireSecretInput('wpushApikey', 'WPUSH_APIKEY');
 
+      wireClearSecretButton('clearMeowPushKey', 'meowpushKey', 'MEOWPUSH_KEY');
       wireClearSecretButton('clearTgBotToken', 'tgBotToken', 'TG_BOT_TOKEN');
       wireClearSecretButton('clearNotifyxApiKey', 'notifyxApiKey', 'NOTIFYX_API_KEY');
       wireClearSecretButton('clearWebhookUrl', 'webhookUrl', 'WEBHOOK_URL');
