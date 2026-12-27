@@ -318,9 +318,9 @@ describe('testChannel', () => {
 });
 
 describe('注册表完整性', () => {
-  it('ALL_CHANNELS 包含 11 个渠道', () => {
+  it('ALL_CHANNELS 包含 12 个渠道', () => {
     expect(Object.keys(ALL_CHANNELS).sort()).toEqual(
-      ['bark', 'email', 'gotify', 'notifyx', 'ntfy', 'pushplus', 'serverchan', 'telegram', 'webhook', 'wechatbot', 'wpush'].sort()
+      ['bark', 'email', 'gotify', 'meowpush', 'notifyx', 'ntfy', 'pushplus', 'serverchan', 'telegram', 'webhook', 'wechatbot', 'wpush'].sort()
     );
   });
 
@@ -709,5 +709,55 @@ describe('渠道边界加固与脱敏回归测试', () => {
     const logs = await query(env, { subId: 'redact-sub' });
     expect(logs).toHaveLength(1);
     expect(JSON.stringify(logs)).not.toContain(token);
+  });
+});
+
+describe('meowpushChannel', () => {
+  const payload = { title: '📅'.repeat(260), content: '**明天到期**' + '🐱'.repeat(4000) };
+  const key = 'mpap' + '0'.repeat(26);
+  const config = { MEOWPUSH_KEY: key, ENABLED_NOTIFIERS: ['meowpush'] };
+
+  it('未启用、密钥为空或不以 mp 开头时不请求', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error());
+    await dispatch(payload, { ...config, ENABLED_NOTIFIERS: [] });
+    for (const value of ['', '   ', null, 'invalid', 'MPexample']) {
+      expect((await testChannel('meowpush', { MEOWPUSH_KEY: value })).success).toBe(false);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([key, 'mpdv' + '0'.repeat(16), 'mp', 'mpFuture:ABC+/_='])('透传密钥，按字符截断内容且不保留设备结果', async (pushKey) => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ accepted: 2, failed: 0, results: [{ key: 'device-key' }] }));
+    const r = await ALL_CHANNELS.meowpush.send(payload, { MEOWPUSH_KEY: pushKey });
+    expect(r.success).toBe(true);
+    expect(r.raw).toEqual({ accepted: 2, failed: 0 });
+    expect(spy).toHaveBeenCalledWith('https://send.meowpush.com/', expect.objectContaining({
+      method: 'POST', redirect: 'manual'
+    }));
+    expect(JSON.parse(spy.mock.calls[0][1].body)).toEqual({
+      key: pushKey, title: '📅'.repeat(256), body: '明天到期' + '🐱'.repeat(3996)
+    });
+  });
+
+  it.each([
+    [200, 0, 0], [200, 1, 1], [200, '1', 0], [200, 1, null], [307, 1, 0], [401, 1, 0]
+  ])('拒绝 HTTP %s，受理 %s，失败 %s，日志不回显响应密钥', async (status, accepted, failed) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ accepted, failed, results: [{ key: 'device-key', source_keys: [key] }] }, { status }));
+    const r = await dispatch(payload, config, { env, subId: 'example' });
+    expect(r.failedCount).toBe(1);
+    const logs = await query(env, { subId: 'example' });
+    const serialized = JSON.stringify([r, logs]);
+    expect(serialized).not.toContain(key);
+    expect(serialized).not.toContain('device-key');
+  });
+
+  it('超时不重发，不回显异常里的凭据', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('timeout ' + key));
+    const result = await testChannel('meowpush', config);
+    expect(result.success).toBe(false);
+    expect(result.error).not.toContain(key);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

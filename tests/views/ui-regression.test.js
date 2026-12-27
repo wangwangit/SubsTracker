@@ -80,9 +80,20 @@ describe('configPage 回归检查', () => {
   });
 });
 
+it('喵Push 仅使用内置密钥输入、清空和测试控件', () => {
+  expect(configPage).toMatch(/for="meowpushKey"[^>]*>推送密钥<\/label>/);
+  expect(configPage).toMatch(/type="text" id="meowpushKey"[^>]+autocomplete="new-password"/);
+  expect(configPage).toContain('id="clearMeowPushKey"');
+  expect(configPage).toContain('id="testMeowPushBtn"');
+  expect(configPage).toMatch(/href="https:\/\/meowpush\.com\/"[^>]*>\s*<i[^>]*><\/i> 喵Push官网/);
+  expect(configPage).toMatch(/href="https:\/\/docs\.meowpush\.com\/zh\/push-keys\/"[^>]*>了解更多<\/a>/);
+  expect(configPage).not.toMatch(/MeowPushConnect|dstatic\.meowpush\.com/i);
+});
+
 describe('notifyLogsPage 回归检查', () => {
-  it('渠道筛选器包含全部 11 个渠道（含 ntfy 与 wpush）', () => {
+  it('渠道筛选器包含全部 12 个渠道（含喵Push）', () => {
     expect(notifyLogsPage).toContain('<option value="ntfy">ntfy</option>');
+    expect(notifyLogsPage).toContain('<option value="meowpush">喵Push</option>');
     expect(notifyLogsPage).toContain('<option value="wpush">WPUSH</option>');
   });
 
