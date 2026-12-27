@@ -400,3 +400,24 @@ describe('调度器 - 写入日志', () => {
     expect(usd.paymentHistory[0].currency).toBe('USD');
   });
 });
+
+it('喵Push 定时发送订阅到期提醒，已成功的提醒不重复发送', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-05-24T00:00:00Z'));
+  await setConfig({
+    JWT_SECRET: 's', TIMEZONE: 'Asia/Shanghai', NOTIFICATION_HOURS: ['08'],
+    ENABLED_NOTIFIERS: ['meowpush'], MEOWPUSH_KEY: 'mpap' + '0'.repeat(26)
+  });
+  await subRepo.save(env, {
+    id: 'example', name: '示例订阅', isActive: true, autoRenew: false,
+    expiryDate: '2026-05-31T03:00:00Z', reminderUnit: 'day', reminderValue: 7
+  });
+  await remindersRepo.replaceForSubscription(env, 'example', [
+    remindersRepo.normalizeRule({ type: 'before_expiry', value: 7, unit: 'days' })
+  ]);
+  const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ accepted: 1, failed: 0 }));
+  expect((await checkExpiringSubscriptions(env)).sentCount).toBe(1);
+  expect((await checkExpiringSubscriptions(env)).sentCount).toBe(0);
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(spy.mock.calls[0][1].body).body).toContain('示例订阅');
+});

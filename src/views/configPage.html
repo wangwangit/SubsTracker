@@ -475,6 +475,36 @@
               </div>
             </div>
 
+            <!-- 喵Push -->
+            <div id="meowpushConfig" class="channel-card" data-channel="meowpush">
+              <div class="channel-card-header" data-toggle-channel="meowpush">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="meowpush" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">喵Push</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">全平台推送通知</span>
+                  <span class="channel-badge off" data-badge="meowpush">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://meowpush.com/" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link"><i class="fas fa-external-link-alt mr-1"></i> 喵Push官网</a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="mb-4">
+                  <label for="meowpushKey" class="block text-sm font-medium text-gray-700">推送密钥</label>
+                  <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <input type="text" id="meowpushKey" aria-describedby="MEOWPUSH_KEYStatus meowpushHelp" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 min-w-0 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                    <button type="button" id="clearMeowPushKey" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                  </div>
+                  <p id="MEOWPUSH_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  <p id="meowpushHelp" class="mt-1 text-xs text-gray-500">粘贴以 <code>mp</code> 开头的推送密钥。<a href="https://docs.meowpush.com/zh/push-keys/" target="_blank" rel="noopener noreferrer" class="accent-text hover:underline whitespace-nowrap">了解更多</a></p>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testMeowPushBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试喵Push 通知</button>
+                </div>
+              </div>
+            </div>
+
             <!-- WPUSH -->
             <div id="wpushConfig" class="channel-card" data-channel="wpush">
               <div class="channel-card-header" data-toggle-channel="wpush">
@@ -782,6 +812,7 @@
       { id: 'wechatbot', secret: 'WECHATBOT_WEBHOOK' },
       { id: 'serverchan', secret: 'SERVERCHAN_SENDKEY' },
       { id: 'pushplus', secret: 'PUSHPLUS_TOKEN' },
+      { id: 'meowpush', secret: 'MEOWPUSH_KEY' },
       { id: 'wpush', secret: 'WPUSH_APIKEY' },
       { id: 'email', secret: 'RESEND_API_KEY' },
       { id: 'gotify', secret: 'GOTIFY_APP_TOKEN' },
@@ -918,6 +949,7 @@
       setSecretStatus('NTFY_TOKEN', cfg.NTFY_TOKEN ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('SERVERCHAN_SENDKEY', cfg.SERVERCHAN_SENDKEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('PUSHPLUS_TOKEN', cfg.PUSHPLUS_TOKEN ? '已配置（已隐藏）' : '未配置');
+      setSecretStatus('MEOWPUSH_KEY', cfg.MEOWPUSH_KEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('WPUSH_APIKEY', cfg.WPUSH_APIKEY ? '已配置（已隐藏）' : '未配置');
       updateCalendarPreview();
       refreshChannelBadges();
@@ -1062,6 +1094,7 @@
         if (document.getElementById('ntfyToken')) document.getElementById('ntfyToken').value = '';
         document.getElementById('serverchanSendKey').value = '';
         document.getElementById('pushplusToken').value = '';
+        document.getElementById('meowpushKey').value = '';
         if (document.getElementById('wpushApikey')) document.getElementById('wpushApikey').value = '';
 
         window.SECRET_CONFIGURED = {
@@ -1078,6 +1111,7 @@
           NTFY_TOKEN: config.NTFY_TOKEN_CONFIGURED === true,
           SERVERCHAN_SENDKEY: config.SERVERCHAN_SENDKEY_CONFIGURED === true,
           PUSHPLUS_TOKEN: config.PUSHPLUS_TOKEN_CONFIGURED === true,
+          MEOWPUSH_KEY: config.MEOWPUSH_KEY_CONFIGURED === true,
           WPUSH_APIKEY: config.WPUSH_APIKEY_CONFIGURED === true
         };
 
@@ -1230,6 +1264,7 @@
         GOTIFY_APP_TOKEN: document.getElementById('gotifyAppToken').value.trim(),
         SERVERCHAN_SENDKEY: document.getElementById('serverchanSendKey').value.trim(),
         PUSHPLUS_TOKEN: document.getElementById('pushplusToken').value.trim(),
+        MEOWPUSH_KEY: document.getElementById('meowpushKey').value.trim(),
         WPUSH_APIKEY: (document.getElementById('wpushApikey') && document.getElementById('wpushApikey').value.trim()) || '',
 
         TG_CHAT_ID: document.getElementById('tgChatId').value.trim(),
@@ -1314,6 +1349,7 @@
                       type === 'serverchan' ? 'testServerchanBtn' :
                       type === 'pushplus' ? 'testPushplusBtn' :
                       type === 'ntfy' ? 'testNtfyBtn' :
+                      type === 'meowpush' ? 'testMeowPushBtn' :
                       type === 'wpush' ? 'testWpushBtn' : 'testWebhookBtn';
       const button = document.getElementById(buttonId);
       if (!button) return;
@@ -1327,6 +1363,7 @@
                           type === 'serverchan' ? 'Server酱' :
                           type === 'pushplus' ? 'PushPlus' :
                           type === 'ntfy' ? 'ntfy' :
+                          type === 'meowpush' ? '喵Push' :
                           type === 'wpush' ? 'WPUSH' : 'Webhook 通知';
 
       button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>测试中...';
@@ -1397,6 +1434,8 @@
           button.disabled = false;
           return;
         }
+      } else if (type === 'meowpush') {
+        config.MEOWPUSH_KEY = document.getElementById('meowpushKey').value.trim();
       } else if (type === 'wpush') {
         const key = document.getElementById('wpushApikey') && document.getElementById('wpushApikey').value.trim();
         if (key) config.WPUSH_APIKEY = key;
@@ -1442,6 +1481,13 @@
     document.getElementById('testServerchanBtn').addEventListener('click', () => testNotification('serverchan'));
     document.getElementById('testPushplusBtn').addEventListener('click', () => testNotification('pushplus'));
     document.getElementById('testNtfyBtn').addEventListener('click', () => testNotification('ntfy'));
+    document.getElementById('testMeowPushBtn').addEventListener('click', () => {
+      if (CLEAR_SECRET_FIELDS.has('MEOWPUSH_KEY')) {
+        showToast('密钥已标记清空，请先填写新密钥', 'warning');
+        return;
+      }
+      testNotification('meowpush');
+    });
     document.getElementById('testWpushBtn').addEventListener('click', () => testNotification('wpush'));
 
     document.getElementById('generateThirdPartyToken').addEventListener('click', () => {
@@ -1716,6 +1762,7 @@
       wireSecretInput('ntfyToken', 'NTFY_TOKEN');
       wireSecretInput('serverchanSendKey', 'SERVERCHAN_SENDKEY');
       wireSecretInput('pushplusToken', 'PUSHPLUS_TOKEN');
+      wireSecretInput('meowpushKey', 'MEOWPUSH_KEY');
       wireSecretInput('wpushApikey', 'WPUSH_APIKEY');
 
       wireClearSecretButton('clearTgBotToken', 'tgBotToken', 'TG_BOT_TOKEN');
@@ -1731,6 +1778,7 @@
       wireClearSecretButton('clearNtfyToken', 'ntfyToken', 'NTFY_TOKEN');
       wireClearSecretButton('clearServerchanSendKey', 'serverchanSendKey', 'SERVERCHAN_SENDKEY');
       wireClearSecretButton('clearPushplusToken', 'pushplusToken', 'PUSHPLUS_TOKEN');
+      wireClearSecretButton('clearMeowPushKey', 'meowpushKey', 'MEOWPUSH_KEY');
       wireClearSecretButton('clearWpushApikey', 'wpushApikey', 'WPUSH_APIKEY');
 
       const ntfyTopicInput = document.getElementById('ntfyTopic');
