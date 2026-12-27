@@ -1,6 +1,7 @@
 import { getConfig, setConfig } from '../../data/config.js';
 import { generateJWT } from '../../core/auth.js';
 import { isValidTimezone } from '../../core/time.js';
+import { CURRENCY_SYMBOLS } from '../../core/currency-format.js';
 import { buildAuthCookie } from './auth.js';
 import { generateRandomSecret, parseJsonObject, sanitizeNotificationHours } from '../utils.js';
 
@@ -14,6 +15,7 @@ const SECRET_FIELDS = [
   'RESEND_API_KEY',
   'BARK_DEVICE_KEY',
   'THIRD_PARTY_API_TOKEN',
+  'CALENDAR_TOKEN',
   'GOTIFY_APP_TOKEN',
   'SERVERCHAN_SENDKEY',
   'PUSHPLUS_TOKEN',
@@ -142,10 +144,18 @@ async function handleUpdateConfig(request, env) {
     const barkServerRaw = pickString(newConfig, config, 'BARK_SERVER', 'https://api.day.app');
     const ntfyServerRaw = pickString(newConfig, config, 'NTFY_SERVER', 'https://ntfy.sh');
 
+    const candidateCurrency = pickString(newConfig, config, 'DISPLAY_CURRENCY', 'CNY').toUpperCase();
+    const displayCurrency = Object.prototype.hasOwnProperty.call(CURRENCY_SYMBOLS, candidateCurrency)
+      ? candidateCurrency
+      : (Object.prototype.hasOwnProperty.call(CURRENCY_SYMBOLS, String(config.DISPLAY_CURRENCY || 'CNY').toUpperCase())
+          ? String(config.DISPLAY_CURRENCY || 'CNY').toUpperCase()
+          : 'CNY');
+
     const updatedConfig = {
       ...config,
       ADMIN_USERNAME: nextUsername,
       THEME_MODE: pickString(newConfig, config, 'THEME_MODE', 'system') || 'system',
+      DISPLAY_CURRENCY: displayCurrency,
 
       TG_BOT_TOKEN: mergeSecretField(config, newConfig, 'TG_BOT_TOKEN', clearSecretFields),
       TG_CHAT_ID: pickString(newConfig, config, 'TG_CHAT_ID', ''),
@@ -201,6 +211,7 @@ async function handleUpdateConfig(request, env) {
       TIMEZONE: nextTimezone,
 
       THIRD_PARTY_API_TOKEN: mergeSecretField(config, newConfig, 'THIRD_PARTY_API_TOKEN', clearSecretFields),
+      CALENDAR_TOKEN: mergeSecretField(config, newConfig, 'CALENDAR_TOKEN', clearSecretFields),
 
       DEBUG_LOGS: newConfig.DEBUG_LOGS !== undefined ? newConfig.DEBUG_LOGS === true : config.DEBUG_LOGS === true,
       PAYMENT_HISTORY_LIMIT: paymentHistoryLimit

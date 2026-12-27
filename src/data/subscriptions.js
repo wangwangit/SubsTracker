@@ -117,6 +117,26 @@ function parseOptionalAmount(raw) {
 }
 
 /**
+ * 校验并归一化可选的订阅管理/退订链接，仅允许 http/https 协议。
+ * @param {any} raw
+ * @returns {{ ok: true, value: string } | { ok: false, message: string }}
+ */
+function normalizeOptionalUrl(raw) {
+  if (raw === undefined || raw === null) return { ok: true, value: '' };
+  const trimmed = String(raw).trim();
+  if (!trimmed) return { ok: true, value: '' };
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, message: '管理链接必须以 http:// 或 https:// 开头' };
+    }
+    return { ok: true, value: parsed.href };
+  } catch {
+    return { ok: false, message: '管理链接格式无效，必须以 http:// 或 https:// 开头' };
+  }
+}
+
+/**
  * 获取所有订阅（从新 repo 读取）。
  * 会附带 reminderRules / reminderRulesSummary，供列表展示真实提醒策略。
  *
@@ -209,6 +229,10 @@ async function createSubscription(subscription, env) {
       return { success: false, message: periodParsed.message };
     }
     const { periodValue, periodUnit } = periodParsed;
+    const urlCheck = normalizeOptionalUrl(subscription.url);
+    if (!urlCheck.ok) {
+      return { success: false, message: urlCheck.message };
+    }
     const hasExplicitPeriod = Boolean(subscription.periodValue && subscription.periodUnit);
 
     let useLunar = !!subscription.useLunar;
@@ -283,6 +307,7 @@ async function createSubscription(subscription, env) {
       reminderDays: reminderSetting.unit === 'day' ? reminderSetting.value : undefined,
       reminderHours: reminderSetting.unit === 'hour' ? reminderSetting.value : undefined,
       notes: typeof subscription.notes === 'string' ? subscription.notes : '',
+      url: urlCheck.value,
       amount: normalizedAmount,
       currency: subscription.currency || 'CNY',
       lastPaymentDate: initialPaymentDate,
@@ -360,6 +385,14 @@ async function updateSubscription(id, subscription, env) {
       return { success: false, message: periodParsed.message };
     }
     const { periodValue, periodUnit } = periodParsed;
+    let resolvedUrl = typeof existing.url === 'string' ? existing.url : '';
+    if (subscription.url !== undefined) {
+      const urlCheck = normalizeOptionalUrl(subscription.url);
+      if (!urlCheck.ok) {
+        return { success: false, message: urlCheck.message };
+      }
+      resolvedUrl = urlCheck.value;
+    }
     const hasExplicitPeriod = Boolean(subscription.periodValue && subscription.periodUnit);
 
     let useLunar = !!subscription.useLunar;
@@ -494,6 +527,7 @@ async function updateSubscription(id, subscription, env) {
       reminderHours: reminderSetting.unit === 'hour' ? reminderSetting.value : undefined,
       notes:
         subscription.notes !== undefined ? String(subscription.notes) : existing.notes || '',
+      url: resolvedUrl,
       amount: newAmount,
       currency: subscription.currency || existing.currency || 'CNY',
       lastPaymentDate:
