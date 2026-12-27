@@ -3,137 +3,90 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>通知历史 - 订阅管理系统</title>
+  <title>日志与状态 - SubsTracker</title>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
   ${themeResources}
   <style>
-    /* 与其他 admin 页保持一致的小屏隐藏时钟规则 */
     @media (max-width: 767px) {
       #systemTimeDisplay { display: none !important; }
     }
-    /* 通知历史专用样式 */
-    .row-success { background-color: #f0fdf4; }
-    .row-failed  { background-color: #fef2f2; }
-    html.dark .row-success { background-color: rgba(34,197,94,0.08) !important; }
-    html.dark .row-failed  { background-color: rgba(239,68,68,0.08) !important; }
+    .row-success { background-color: rgba(52, 199, 89, 0.045); }
+    .row-failed  { background-color: rgba(255, 59, 48, 0.055); }
+    html.dark .row-success { background-color: rgba(48, 209, 88, 0.07) !important; }
+    html.dark .row-failed  { background-color: rgba(255, 69, 58, 0.09) !important; }
     .raw-pre { white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow: auto; }
-    /* 概览卡片 hover 与 admin 一致 */
-    .stat-card { background: #fff; border-radius: 12px; padding: 1rem 1.25rem; box-shadow: 0 2px 8px rgba(0,0,0,0.06); transition: transform 0.2s, box-shadow 0.2s; }
-    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,0.1); }
-    html.dark .stat-card { background: var(--dark-bg-secondary); }
+    .metric-card { padding: 1.15rem 1.35rem; text-align: center; }
+    .diag-cell { padding: 0.85rem 1rem; border-radius: 10px; background-color: var(--surface-subtle); }
   </style>
 </head>
 <body class="bg-gray-100 min-h-screen">
-  <!-- 与 admin / config / dashboard 完全一致的顶部导航 -->
-  <nav class="bg-white shadow-md relative z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between h-16">
-        <div class="flex items-center flex-shrink-0">
-          <div class="flex items-center">
-            <i class="fas fa-calendar-check text-indigo-600 text-2xl mr-2"></i>
-            <span class="font-bold text-xl text-gray-800">订阅管理系统</span>
-          </div>
-          <span id="systemTimeDisplay" class="ml-4 text-base text-indigo-600 font-normal hidden md:block pt-1"></span>
-        </div>
-
-        <div class="hidden md:flex items-center space-x-4 ml-auto">
-          <a href="/admin/dashboard" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-chart-line mr-1"></i>仪表盘
-          </a>
-          <a href="/admin" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-list mr-1"></i>订阅列表
-          </a>
-          <a href="/admin/notify-logs" class="text-indigo-600 border-b-2 border-indigo-600 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-history mr-1"></i>通知历史
-          </a>
-          <a href="/admin/config" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-cog mr-1"></i>系统配置
-          </a>
-          <a href="/api/logout" class="text-gray-700 hover:text-red-600 border-b-2 border-transparent hover:border-red-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-sign-out-alt mr-1"></i>退出登录
-          </a>
-        </div>
-
-        <div class="flex items-center md:hidden ml-auto">
-          <button id="mobile-menu-btn" type="button" aria-expanded="false" aria-label="切换导航菜单"
-            class="text-gray-600 hover:text-indigo-600 focus:outline-none p-2 rounded-md hover:bg-gray-100 active:bg-gray-200 transition-colors">
-            <i class="fas fa-bars text-xl"></i>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-b border-gray-200 w-full">
-      <div class="px-4 pt-2 pb-4 space-y-2">
-        <div id="mobileTimeDisplay" class="px-3 py-2 text-xs text-indigo-600 text-right border-b border-gray-100 mb-2"></div>
-        <a href="/admin/dashboard" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-chart-line w-6 text-center mr-2"></i>仪表盘
-        </a>
-        <a href="/admin" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-list w-6 text-center mr-2"></i>订阅列表
-        </a>
-        <a href="/admin/notify-logs" class="block px-3 py-3 rounded-md text-base font-medium text-indigo-600 bg-indigo-50">
-          <i class="fas fa-history w-6 text-center mr-2"></i>通知历史
-        </a>
-        <a href="/admin/config" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-cog w-6 text-center mr-2"></i>系统配置
-        </a>
-        <a href="/api/logout" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-red-50 hover:text-red-600 active:bg-red-100 transition-colors">
-          <i class="fas fa-sign-out-alt w-6 text-center mr-2"></i>退出登录
-        </a>
-      </div>
-    </div>
-  </nav>
+  ${navbar}
 
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <!-- 页面头部（与订阅列表的 h2 + subtitle 模式一致） -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-7">
       <div>
-        <h2 class="text-2xl font-bold text-gray-800">
-          <i class="fas fa-history text-indigo-600 mr-2"></i>通知历史
-        </h2>
-        <p class="text-sm text-gray-500 mt-1">
-          每条通知（成功/失败）都有记录，30 天 TTL；用于自助排查"为什么没收到通知"
-        </p>
+        <h1 class="text-3xl font-bold text-gray-900" style="letter-spacing: -0.025em;">日志与状态</h1>
+        <p class="text-sm text-gray-500 mt-1.5">集中查看 Cron 定时检查状态与每条通知发送明细（日志保留 30 天）</p>
       </div>
-      <button id="reloadBtn" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium self-start md:self-auto">
-        <i class="fas fa-sync mr-1"></i>刷新数据
+      <button id="reloadBtn" type="button" class="btn-outline px-3.5 py-2 text-sm font-medium self-start sm:self-auto">
+        <i class="fas fa-sync-alt mr-1.5"></i>刷新数据
       </button>
     </div>
 
-    <!-- 概览卡片 -->
-    <div id="summary" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-      <div class="stat-card text-center">
-        <div class="text-xs text-gray-500 uppercase font-medium tracking-wide">总记录</div>
-        <div id="metricTotal" class="text-3xl font-bold text-gray-800 mt-1">-</div>
+    <!-- 定时任务诊断中心 -->
+    <section id="scheduler" class="ui-card overflow-hidden mb-7">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2.5">
+          <i class="fas fa-heartbeat text-gray-500"></i>
+          <h2 class="text-base font-semibold text-gray-900" style="letter-spacing: -0.012em;">定时任务状态</h2>
+        </div>
+        <span class="cat-chip">每小时 Cron 检查</span>
       </div>
-      <div class="stat-card text-center">
-        <div class="text-xs text-gray-500 uppercase font-medium tracking-wide">成功</div>
-        <div id="metricSuccess" class="text-3xl font-bold text-green-600 mt-1">-</div>
+      <div id="latestSchedulerStatus" class="p-6">
+        <div class="text-sm text-gray-400">加载中…</div>
       </div>
-      <div class="stat-card text-center">
-        <div class="text-xs text-gray-500 uppercase font-medium tracking-wide">失败</div>
-        <div id="metricFailed" class="text-3xl font-bold text-red-600 mt-1">-</div>
+      <details class="border-t border-gray-200">
+        <summary class="cursor-pointer px-6 py-3.5 text-sm font-medium text-gray-700 hover:bg-gray-50 flex items-center justify-between">
+          <span><i class="fas fa-stream text-gray-400 mr-2"></i>最近 10 次定时任务执行历史</span>
+          <span class="text-xs text-gray-400">点击展开</span>
+        </summary>
+        <div id="schedLogs" class="px-6 pb-5 pt-2 space-y-2 text-xs"></div>
+      </details>
+    </section>
+
+    <!-- 通知发送概览卡片 -->
+    <div id="summary" class="grid grid-cols-2 md:grid-cols-4 gap-5 mb-6">
+      <div class="ui-card metric-card">
+        <div class="text-xs text-gray-500 font-medium">当前筛选总数</div>
+        <div id="metricTotal" class="text-2xl font-bold text-gray-900 mt-1.5 tabular-nums">-</div>
       </div>
-      <div class="stat-card text-center">
-        <div class="text-xs text-gray-500 uppercase font-medium tracking-wide">最近一次发送</div>
-        <div id="metricLatest" class="text-sm font-semibold text-gray-700 mt-2">-</div>
+      <div class="ui-card metric-card">
+        <div class="text-xs text-gray-500 font-medium">发送成功</div>
+        <div id="metricSuccess" class="text-2xl font-bold text-green-700 mt-1.5 tabular-nums">-</div>
+      </div>
+      <div class="ui-card metric-card">
+        <div class="text-xs text-gray-500 font-medium">发送失败</div>
+        <div id="metricFailed" class="text-2xl font-bold text-red-600 mt-1.5 tabular-nums">-</div>
+      </div>
+      <div class="ui-card metric-card">
+        <div class="text-xs text-gray-500 font-medium">最近一次发送</div>
+        <div id="metricLatest" class="text-sm font-semibold text-gray-700 mt-2.5 tabular-nums">-</div>
       </div>
     </div>
 
     <!-- 筛选条 -->
-    <div class="bg-white rounded-lg shadow-md p-4 mb-6">
-      <div class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-3">
+    <div class="ui-card p-5 mb-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1">订阅</label>
-          <select id="filterSubId" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+          <label class="block text-xs font-medium text-gray-600 mb-1.5">订阅</label>
+          <select id="filterSubId" class="w-full px-3 py-2 text-sm border border-gray-300 bg-white">
             <option value="">全部订阅</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1">渠道</label>
-          <select id="filterChannel" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+          <label class="block text-xs font-medium text-gray-600 mb-1.5">渠道</label>
+          <select id="filterChannel" class="w-full px-3 py-2 text-sm border border-gray-300 bg-white">
             <option value="">全部</option>
             <option value="telegram">Telegram</option>
             <option value="notifyx">NotifyX</option>
@@ -149,16 +102,16 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1">状态</label>
-          <select id="filterStatus" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+          <label class="block text-xs font-medium text-gray-600 mb-1.5">状态</label>
+          <select id="filterStatus" class="w-full px-3 py-2 text-sm border border-gray-300 bg-white">
             <option value="">全部</option>
             <option value="success">成功</option>
             <option value="failed">失败</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1">时间范围</label>
-          <select id="filterSince" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+          <label class="block text-xs font-medium text-gray-600 mb-1.5">时间范围</label>
+          <select id="filterSince" class="w-full px-3 py-2 text-sm border border-gray-300 bg-white">
             <option value="24">最近 24 小时</option>
             <option value="72" selected>最近 3 天</option>
             <option value="168">最近 7 天</option>
@@ -167,8 +120,8 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1">条数上限</label>
-          <select id="filterLimit" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+          <label class="block text-xs font-medium text-gray-600 mb-1.5">条数上限</label>
+          <select id="filterLimit" class="w-full px-3 py-2 text-sm border border-gray-300 bg-white">
             <option value="50">50</option>
             <option value="100" selected>100</option>
             <option value="200">200</option>
@@ -178,36 +131,25 @@
       </div>
     </div>
 
-    <!-- 调度日志快速预览（与订阅列表"批量操作"区一致的折叠风格） -->
-    <details class="bg-white rounded-lg shadow-md mb-6">
-      <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">
-        <i class="fas fa-clock text-indigo-600 mr-2"></i>最近 10 次定时任务执行
-        <span class="text-xs text-gray-500 ml-2">点击展开查看链路明细</span>
-      </summary>
-      <div id="schedLogs" class="px-4 pb-4 mt-2 space-y-2 text-xs"></div>
-    </details>
-
-    <!-- 截断提示 -->
-    <div id="truncationHint" class="hidden mb-4 px-4 py-2.5 rounded-md border border-yellow-300 bg-yellow-50 text-yellow-800 text-xs">
+    <div id="truncationHint" class="hidden mb-4 px-4 py-2.5 rounded-xl border border-yellow-300 bg-yellow-50 text-yellow-800 text-xs">
       <i class="fas fa-info-circle mr-1"></i><span id="truncationHintText"></span>
     </div>
 
-    <!-- 主表格 -->
-    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+    <div class="ui-card overflow-hidden">
       <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 text-sm">
           <thead class="bg-gray-50">
             <tr>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">时间</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">订阅</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">规则</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">渠道</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">状态</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">详情</th>
+              <th class="px-5 py-3 text-left text-xs font-medium text-gray-500">时间</th>
+              <th class="px-5 py-3 text-left text-xs font-medium text-gray-500">订阅</th>
+              <th class="px-5 py-3 text-left text-xs font-medium text-gray-500">规则</th>
+              <th class="px-5 py-3 text-left text-xs font-medium text-gray-500">渠道</th>
+              <th class="px-5 py-3 text-left text-xs font-medium text-gray-500">状态</th>
+              <th class="px-5 py-3 text-left text-xs font-medium text-gray-500">详情</th>
             </tr>
           </thead>
           <tbody id="logsBody" class="divide-y divide-gray-200 bg-white">
-            <tr><td colspan="6" class="px-4 py-12 text-center text-gray-400">加载中…</td></tr>
+            <tr><td colspan="6" class="px-5 py-12 text-center text-gray-400">加载中…</td></tr>
           </tbody>
         </table>
       </div>
@@ -216,15 +158,6 @@
 
   <script src="/js/lib/api-client.js"></script>
   <script>
-    /**
-     * 通知历史页脚本
-     *
-     * 数据源：
-     *   GET /api/notification-logs?subId=&channel=&status=&since=&limit=
-     *   GET /api/scheduler-logs?limit=10
-     *   GET /api/config （取 TIMEZONE 用于本地时间显示）
-     *   GET /api/subscriptions （映射 subId → 订阅名）
-     */
     let userTz = 'UTC';
     let subNameMap = {};
     let latestLogReqId = 0;
@@ -278,26 +211,26 @@
       }
       const str = String(ruleId);
       if (str === 'thirdparty') {
-        return '<span class="text-xs bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded">第三方 API</span>';
+        return '<span class="cat-chip">第三方 API</span>';
       }
       if (str === 'manual' || str === 'manual-test') {
-        return '<span class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">手动触发</span>';
+        return '<span class="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded">手动触发</span>';
       }
       if (str.startsWith('legacy:')) {
-        return '<span class="text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded">默认规则</span>';
+        return '<span class="cat-chip">默认规则</span>';
       }
       return '<span class="text-xs font-mono bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded">' + escapeHtml(str.slice(0, 8)) + '</span>';
     }
 
     function statusBadge(s) {
-      if (s === 'success') return '<span class="px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-medium">✓ 成功</span>';
-      if (s === 'failed')  return '<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-medium">✗ 失败</span>';
-      return '<span class="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">' + escapeHtml(s || '未知') + '</span>';
+      if (s === 'success') return '<span class="status-pill is-active"><span class="status-dot"></span>成功</span>';
+      if (s === 'failed')  return '<span class="status-pill is-expired"><span class="status-dot"></span>失败</span>';
+      return '<span class="status-pill is-disabled"><span class="status-dot"></span>' + escapeHtml(s || '未知') + '</span>';
     }
 
     function buildDetail(log) {
       const parts = [];
-      if (log.title) parts.push('<div><b>标题：</b>' + escapeHtml(log.title) + '</div>');
+      if (log.title) parts.push('<div class="text-gray-800"><b>标题：</b>' + escapeHtml(log.title) + '</div>');
       if (log.error) parts.push('<div class="text-red-600 mt-1"><b>错误：</b>' + escapeHtml(log.error) + '</div>');
       if (log.raw) {
         const raw = typeof log.raw === 'string' ? log.raw : JSON.stringify(log.raw, null, 2);
@@ -345,36 +278,95 @@
             }
           }
         }
-        if (select && prevSelected) {
-          select.value = prevSelected;
-        }
+        if (select && prevSelected) select.value = prevSelected;
       } catch (e) { /* ignore */ }
+    }
+
+    function deriveChannelCounts(entry) {
+      const cr = entry && entry.extra && entry.extra.channelResults;
+      if (cr && typeof cr === 'object' && !Array.isArray(cr)) {
+        const vals = Object.values(cr);
+        const okCount = vals.filter(Boolean).length;
+        return { attempted: vals.length, okCount, failCount: vals.length - okCount };
+      }
+      const sent = Number(entry && entry.sentCount) || 0;
+      return { attempted: sent, okCount: sent, failCount: 0 };
+    }
+
+    function renderLatestScheduler(latest) {
+      const box = document.getElementById('latestSchedulerStatus');
+      if (!box) return;
+      if (!latest) {
+        box.innerHTML = '<div class="text-sm text-gray-500 text-center py-4">暂无定时任务执行记录（等待下一次整点 Cron 触发）</div>';
+        return;
+      }
+      const statusTz = latest.timezone || userTz || 'UTC';
+      const configuredHours = Array.isArray(latest.configuredHours) && latest.configuredHours.length > 0
+        ? latest.configuredHours.join(', ')
+        : '全部时段';
+      const isSent = Number(latest.sentCount) > 0;
+      const counts = deriveChannelCounts(latest);
+      const badge = isSent
+        ? '<span class="status-pill is-active"><span class="status-dot"></span>本次有发送</span>'
+        : latest.status === 'error'
+          ? '<span class="status-pill is-expired"><span class="status-dot"></span>执行失败</span>'
+          : latest.status === 'skipped'
+            ? '<span class="status-pill is-soon"><span class="status-dot"></span>不在发送窗口</span>'
+            : '<span class="status-pill is-disabled"><span class="status-dot"></span>本次未发送</span>';
+
+      box.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-sm">
+          <div class="diag-cell">
+            <div class="text-xs text-gray-500">最近执行时间</div>
+            <div class="text-gray-900 font-semibold mt-1 tabular-nums">${escapeHtml(fmtTime(latest.startedAt || latest.finishedAt))}</div>
+          </div>
+          <div class="diag-cell">
+            <div class="text-xs text-gray-500">状态</div>
+            <div class="mt-1">${badge}</div>
+          </div>
+          <div class="diag-cell">
+            <div class="text-xs text-gray-500">当前小时 / 允许时段（${escapeHtml(statusTz)}）</div>
+            <div class="text-gray-900 font-semibold mt-1 tabular-nums">${escapeHtml(latest.currentHour || '--')} / ${escapeHtml(configuredHours)}</div>
+          </div>
+          <div class="diag-cell">
+            <div class="text-xs text-gray-500">检查 / 命中 / 去重 / 续订</div>
+            <div class="text-gray-900 font-semibold mt-1 tabular-nums">${Number(latest.checkedCount) || 0} / ${Number(latest.matchedCount) || 0} / ${Number(latest.dedupedCount) || 0} / ${Number(latest.autoRenewedCount) || 0}</div>
+          </div>
+        </div>
+        <div class="mt-4 text-xs text-gray-500 flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span class="tabular-nums">渠道结果：尝试 <b>${counts.attempted}</b> · 成功 <b class="text-green-700">${counts.okCount}</b> · 失败 <b class="text-red-600">${counts.failCount}</b></span>
+          <span>说明：${escapeHtml(latest.reason || '暂无详情')}</span>
+        </div>
+      `;
     }
 
     async function loadSchedLogs() {
       const target = document.getElementById('schedLogs');
-      target.innerHTML = '<div class="text-gray-400 px-2 py-4">加载中…</div>';
+      target.innerHTML = '<div class="text-gray-400 px-2 py-3">加载中…</div>';
       try {
         const data = await ApiClient.get('/api/scheduler-logs', { limit: 10 });
         const logs = (data && data.logs) || [];
+        renderLatestScheduler(logs[0] || null);
         if (logs.length === 0) {
-          target.innerHTML = '<div class="text-gray-400 px-2 py-4">暂无调度记录</div>';
+          target.innerHTML = '<div class="text-gray-400 px-2 py-3">暂无调度记录</div>';
           return;
         }
         target.innerHTML = logs.map(l => {
-          const color = l.status === 'ok' ? 'text-green-600' : (l.status === 'skipped' ? 'text-yellow-600' : 'text-red-600');
+          const color = l.status === 'ok' ? 'text-green-700' : (l.status === 'skipped' ? 'text-yellow-700' : 'text-red-600');
           const statusLabel = l.status === 'ok' ? '✓ 成功' : (l.status === 'skipped' ? '⊘ 跳过' : '✗ 错误');
-          return '<div class="flex flex-wrap items-center gap-3 border-b border-gray-100 py-1.5 last:border-0">'
-            + '<span class="text-gray-500 font-mono">' + escapeHtml(fmtTime(l.startedAt)) + '</span>'
+          return '<div class="flex flex-wrap items-center gap-3 border-b border-gray-100 py-2 last:border-0">'
+            + '<span class="text-gray-500 tabular-nums">' + escapeHtml(fmtTime(l.startedAt)) + '</span>'
             + '<span class="' + color + ' font-medium">' + statusLabel + '</span>'
-            + '<span class="text-gray-700">' + escapeHtml(l.timezone || 'UTC') + ' · 本地小时 <b>' + escapeHtml(l.currentHour || '--') + '</b> · 在窗口=' + (l.inWindow ? '是' : '否') + '</span>'
-            + '<span class="text-gray-700">命中 <b>' + (Number(l.matchedCount) || 0) + '</b> / 去重 <b>' + (Number(l.dedupedCount) || 0) + '</b> / 发送 <b>' + (Number(l.sentCount) || 0) + '</b> / 续订 <b>' + (Number(l.autoRenewedCount) || 0) + '</b></span>'
-            + (l.reason ? '<span class="text-gray-500 italic">' + escapeHtml(l.reason) + '</span>' : '')
+            + '<span class="text-gray-700 tabular-nums">' + escapeHtml(l.timezone || 'UTC') + ' · 小时 <b>' + escapeHtml(l.currentHour || '--') + '</b> · 窗口内=' + (l.inWindow ? '是' : '否') + '</span>'
+            + '<span class="text-gray-700 tabular-nums">命中 <b>' + (Number(l.matchedCount) || 0) + '</b> / 去重 <b>' + (Number(l.dedupedCount) || 0) + '</b> / 发送 <b>' + (Number(l.sentCount) || 0) + '</b> / 续订 <b>' + (Number(l.autoRenewedCount) || 0) + '</b></span>'
+            + (l.reason ? '<span class="text-gray-500">' + escapeHtml(l.reason) + '</span>' : '')
             + '</div>';
         }).join('');
       } catch (err) {
         if (err && err.status === 401) return;
-        target.innerHTML = '<div class="text-red-500 px-2 py-4">加载失败：' + escapeHtml(err.message) + '</div>';
+        const box = document.getElementById('latestSchedulerStatus');
+        if (box) box.innerHTML = '<div class="text-red-500 text-sm">加载定时任务状态失败：' + escapeHtml(err.message) + '</div>';
+        target.innerHTML = '<div class="text-red-500 px-2 py-3">加载失败：' + escapeHtml(err.message) + '</div>';
       }
     }
 
@@ -397,7 +389,7 @@
       const hintBox = document.getElementById('truncationHint');
       const hintText = document.getElementById('truncationHintText');
       if (hintBox) hintBox.classList.add('hidden');
-      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-12 text-center text-gray-400">加载中…</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-12 text-center text-gray-400">加载中…</td></tr>';
       try {
         const data = await ApiClient.get('/api/notification-logs', params);
         if (reqId !== latestLogReqId) return;
@@ -414,19 +406,19 @@
         }
 
         if (logs.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-12 text-center text-gray-400">没有匹配的记录</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-12 text-center text-gray-400">没有匹配的记录</td></tr>';
           return;
         }
         tbody.innerHTML = logs.map(l => {
           const subName = subDisplayName(l.subId);
           const rowClass = l.status === 'failed' ? 'row-failed' : 'row-success';
-          return '<tr class="' + rowClass + ' hover:bg-opacity-75">'
-            + '<td class="px-4 py-3 align-top whitespace-nowrap font-mono text-xs">' + escapeHtml(fmtTime(l.timestamp)) + '</td>'
-            + '<td class="px-4 py-3 align-top">' + escapeHtml(subName) + '</td>'
-            + '<td class="px-4 py-3 align-top">' + ruleLabel(l.ruleId) + '</td>'
-            + '<td class="px-4 py-3 align-top font-medium whitespace-nowrap">' + escapeHtml(channelLabel(l.channel)) + '</td>'
-            + '<td class="px-4 py-3 align-top whitespace-nowrap">' + statusBadge(l.status) + '</td>'
-            + '<td class="px-4 py-3 align-top text-xs">' + buildDetail(l) + '</td>'
+          return '<tr class="' + rowClass + '">'
+            + '<td class="px-5 py-3.5 align-top whitespace-nowrap tabular-nums text-xs text-gray-600">' + escapeHtml(fmtTime(l.timestamp)) + '</td>'
+            + '<td class="px-5 py-3.5 align-top font-medium text-gray-900">' + escapeHtml(subName) + '</td>'
+            + '<td class="px-5 py-3.5 align-top">' + ruleLabel(l.ruleId) + '</td>'
+            + '<td class="px-5 py-3.5 align-top font-medium whitespace-nowrap text-gray-700">' + escapeHtml(channelLabel(l.channel)) + '</td>'
+            + '<td class="px-5 py-3.5 align-top whitespace-nowrap">' + statusBadge(l.status) + '</td>'
+            + '<td class="px-5 py-3.5 align-top text-xs">' + buildDetail(l) + '</td>'
             + '</tr>';
         }).join('');
       } catch (err) {
@@ -436,16 +428,15 @@
         document.getElementById('metricSuccess').textContent = '-';
         document.getElementById('metricFailed').textContent = '-';
         document.getElementById('metricLatest').textContent = '-';
-        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-12 text-center text-red-500">加载失败：' + escapeHtml(err.message) + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-12 text-center text-red-500">加载失败：' + escapeHtml(err.message) + '</td></tr>';
       }
     }
 
-    // ─── 事件绑定 ───
     document.getElementById('reloadBtn').addEventListener('click', async () => {
       const btn = document.getElementById('reloadBtn');
       const original = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>刷新中...';
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>刷新中...';
       try {
         await Promise.all([loadConfig(), loadSubs()]);
         await Promise.all([loadLogs(), loadSchedLogs()]);
@@ -459,7 +450,6 @@
       if (el) el.addEventListener('change', loadLogs);
     });
 
-    // ─── 实时时钟（与其他 admin 页一致的实现）───
     function formatTimezoneDisplay(tz) {
       try {
         const now = new Date();
@@ -493,8 +483,7 @@
           'Australia/Melbourne': '墨尔本时间',
           'Pacific/Auckland': '奥克兰时间'
         };
-        const cn = names[tz] || tz;
-        return cn + ' (UTC' + offsetStr + ')';
+        return (names[tz] || tz) + ' (UTC' + offsetStr + ')';
       } catch { return tz; }
     }
 
@@ -518,40 +507,7 @@
       setInterval(updateClock, 1000);
     }
 
-    // ─── 移动端菜单（与其他 admin 页一致的实现）───
-    function setupMobileMenu() {
-      const btn = document.getElementById('mobile-menu-btn');
-      const menu = document.getElementById('mobile-menu');
-      if (!btn || !menu) return;
-      const sync = () => {
-        const icon = btn.querySelector('i');
-        const isHidden = menu.classList.contains('hidden');
-        btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
-        if (icon) {
-          icon.classList.toggle('fa-bars', isHidden);
-          icon.classList.toggle('fa-times', !isHidden);
-        }
-      };
-      btn.addEventListener('click', () => { menu.classList.toggle('hidden'); sync(); });
-      menu.querySelectorAll('a').forEach(link =>
-        link.addEventListener('click', () => { menu.classList.add('hidden'); sync(); })
-      );
-      document.addEventListener('click', (e) => {
-        if (menu.classList.contains('hidden')) return;
-        if (btn.contains(e.target) || menu.contains(e.target)) return;
-        menu.classList.add('hidden'); sync();
-      });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !menu.classList.contains('hidden')) {
-          menu.classList.add('hidden'); sync();
-        }
-      });
-      sync();
-    }
-
-    // ─── 启动 ───
     (async function init() {
-      setupMobileMenu();
       await loadConfig();
       startClock();
       await loadSubs();

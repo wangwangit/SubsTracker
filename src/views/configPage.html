@@ -1,14 +1,13 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>系统配置 - 订阅管理系统</title>
+  <title>系统配置 - SubsTracker</title>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
-  ${themeResources} <style>
-    
+  ${themeResources}
+  <style>
     #toast-container {
       position: fixed; top: 20px; right: 20px; z-index: 10000;
       display: flex; flex-direction: column; gap: 8px; max-width: 380px;
@@ -24,768 +23,774 @@
     }
     .toast .toast-close:hover { opacity: 1; }
     .toast.show { transform: translateX(0); }
-    .toast.success { background-color: #10b981; }
-    .toast.error { background-color: #ef4444; }
-    .toast.info { background-color: #3b82f6; }
-    .toast.warning { background-color: #f59e0b; }
-    html.dark .toast {
-      color: #f9fafb;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    .toast.success { background-color: #059669; }
+    .toast.error { background-color: #dc2626; }
+    .toast.info { background-color: #2563eb; }
+    .toast.warning { background-color: #d97706; }
+    html.dark #floatingSaveBar { background-color: #1e293b; border-color: #334155; }
+    html.dark #floatingSaveBar span { color: #cbd5e1; }
+    .channel-badge {
+      display: inline-flex; align-items: center; padding: 0.12rem 0.5rem;
+      border-radius: 9999px; font-size: 0.7rem; font-weight: 500; white-space: nowrap;
     }
-    html.dark .toast.success { background-color: #059669; }
-    html.dark .toast.error { background-color: #dc2626; }
-    html.dark .toast.info { background-color: #2563eb; }
-    html.dark .toast.warning { background-color: #d97706; }
-    html.dark #floatingSaveBar { background-color: #1f2937; border-color: #374151; }
-    html.dark #floatingSaveBar span { color: #d1d5db; }
-    
-    .config-section { 
-      border: 1px solid #e5e7eb; 
-      border-radius: 8px; 
-      padding: 16px; 
-      margin-bottom: 24px; 
-    }
-    .config-section.active { 
-      background-color: #f8fafc; 
-      border-color: #6366f1; 
-    }
-    .config-section.inactive { 
-      background-color: #f9fafb; 
-      opacity: 0.7; 
-    }
-    /* === Config Page 暗黑模式修复 === */
-    html.dark .config-section {
-      border-color: #374151;
-    }
-    html.dark .config-section.active {
-      background-color: rgba(31, 41, 55, 0.5); /* #1f2937 with opacity */
-      border-color: #818cf8;
-    }
-    html.dark .config-section.inactive {
-      background-color: #111827;
-      opacity: 0.5;
-    }
-    html.dark .bg-indigo-50 {
-        background-color: rgba(55, 65, 81, 0.5) !important; /* 深灰色带透明 */
-        border-color: #4b5563 !important;
-    }
-    html.dark .text-indigo-700 {
-        color: #a5b4fc !important; /* 浅靛蓝 */
-    }
+    .channel-badge.on { background-color: #d1fae5; color: #065f46; }
+    .channel-badge.configured { background-color: rgba(0, 113, 227, 0.1); color: #0066CC; }
+    .channel-badge.off { background-color: #f3f4f6; color: #6b7280; }
+    html.dark .channel-badge.on { background-color: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+    html.dark .channel-badge.configured { background-color: rgba(10, 132, 255, 0.2); color: #409CFF; }
+    html.dark .channel-badge.off { background-color: #334155; color: #94a3b8; }
+    .channel-card.hidden-by-filter { display: none; }
+    .tab-panel.hidden { display: none; }
   </style>
 </head>
 <body class="bg-gray-100 min-h-screen">
   <div id="toast-container"></div>
+  ${navbar}
 
-  <nav class="bg-white shadow-md relative z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between h-16">
-        <div class="flex items-center flex-shrink-0">
-          <div class="flex items-center">
-            <i class="fas fa-calendar-check text-indigo-600 text-2xl mr-2"></i>
-            <span class="font-bold text-xl text-gray-800">订阅管理系统</span>
-          </div>
-          <span id="systemTimeDisplay" class="ml-4 text-base text-indigo-600 font-normal hidden md:block pt-1"></span>
-        </div>
-          
-        <div class="hidden md:flex items-center space-x-4 ml-auto">
-          <a href="/admin/dashboard" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-chart-line mr-1"></i>仪表盘
-          </a>
-          <a href="/admin" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-list mr-1"></i>订阅列表
-          </a>
-          <a href="/admin/notify-logs" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-history mr-1"></i>通知历史
-          </a>
-          <a href="/admin/config" class="text-indigo-600 border-b-2 border-indigo-600 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-cog mr-1"></i>系统配置
-          </a>
-          <a href="/api/logout" class="text-gray-700 hover:text-red-600 border-b-2 border-transparent hover:border-red-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-sign-out-alt mr-1"></i>退出登录
-          </a>
-        </div>
-
-        <div class="flex items-center md:hidden ml-auto">
-          <button id="mobile-menu-btn" type="button" aria-expanded="false" aria-label="切换导航菜单" class="text-gray-600 hover:text-indigo-600 focus:outline-none p-2 rounded-md hover:bg-gray-100 active:bg-gray-200 transition-colors">
-            <i class="fas fa-bars text-xl"></i>
-          </button>
-        </div>
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-28">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-gray-900">系统配置</h1>
+        <p class="text-sm text-gray-500 mt-1">管理账户安全、统计币种、提醒时段、通知渠道、日历订阅与数据备份</p>
       </div>
+      <button type="button" onclick="document.getElementById('configForm').requestSubmit()" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium self-start sm:self-auto">
+        <i class="fas fa-save mr-1.5"></i>保存配置
+      </button>
     </div>
 
-    <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-b border-gray-200 w-full">
-      <div class="px-4 pt-2 pb-4 space-y-2">
-        <div id="mobileTimeDisplay" class="px-3 py-2 text-xs text-indigo-600 text-right border-b border-gray-100 mb-2"></div>
-        <a href="/admin/dashboard" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-chart-line w-6 text-center mr-2"></i>仪表盘
-        </a>
-        <a href="/admin" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-list w-6 text-center mr-2"></i>订阅列表
-        </a>
-        <a href="/admin/notify-logs" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-history w-6 text-center mr-2"></i>通知历史
-        </a>
-        <a href="/admin/config" class="block px-3 py-3 rounded-md text-base font-medium text-indigo-600 bg-indigo-50">
-          <i class="fas fa-cog w-6 text-center mr-2"></i>系统配置
-        </a>
-        <a href="/api/logout" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-red-50 hover:text-red-600 active:bg-red-100 transition-colors">
-          <i class="fas fa-sign-out-alt w-6 text-center mr-2"></i>退出登录
-        </a>
-      </div>
+    <div id="defaultPasswordBanner" class="hidden mb-4 p-3.5 rounded-lg border border-yellow-300 bg-yellow-50 text-yellow-900 text-sm">
+      <i class="fas fa-exclamation-triangle mr-1.5"></i>
+      检测到仍在使用默认管理员密码（password）。请立即在「常规与安全」修改密码并保存，避免公网被接管。
     </div>
-  </nav>
-  
-  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24">
-    <div class="bg-white rounded-lg shadow-md p-6">
-      <h2 class="text-2xl font-bold text-gray-800 mb-6">系统配置</h2>
-      <div id="defaultPasswordBanner" class="hidden mb-4 p-3 rounded-md border border-yellow-300 bg-yellow-50 text-yellow-900 text-sm">
-        <i class="fas fa-exclamation-triangle mr-1"></i>
-        检测到仍在使用默认管理员密码（password）。请立即修改下方「管理员密码」并保存，避免公网被接管。
-      </div>
-      
-      <form id="configForm" class="space-y-8">
-        <div class="border-b border-gray-200 pb-6">
-          <h3 class="text-lg font-medium text-gray-900 mb-4">管理员账户</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+    <!-- 4 个清晰 Tab -->
+    <div class="border-b border-gray-200 mb-6 flex overflow-x-auto gap-1" role="tablist">
+      <button type="button" class="settings-tab active" data-tab="general" id="tabBtnGeneral">
+        <i class="fas fa-shield-alt"></i>常规与安全
+      </button>
+      <button type="button" class="settings-tab" data-tab="channels" id="tabBtnChannels">
+        <i class="fas fa-bell"></i>提醒与渠道
+      </button>
+      <button type="button" class="settings-tab" data-tab="integrations" id="tabBtnIntegrations">
+        <i class="fas fa-plug"></i>外部集成
+      </button>
+      <button type="button" class="settings-tab" data-tab="backup" id="tabBtnBackup">
+        <i class="fas fa-database"></i>备份与维护
+      </button>
+    </div>
+
+    <form id="configForm">
+      <!-- Tab 1: 常规与安全 -->
+      <section class="tab-panel space-y-5" id="tab-general">
+        <div class="ui-card p-6">
+          <h2 class="text-base font-semibold text-gray-900 mb-4"><i class="fas fa-user-shield accent-text mr-2"></i>管理员账户</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label for="adminUsername" class="block text-sm font-medium text-gray-700">用户名</label>
-              <input type="text" id="adminUsername" autocomplete="username" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+              <input type="text" id="adminUsername" autocomplete="username" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:outline-none sm:text-sm">
             </div>
             <div>
-              <label for="adminPassword" class="block text-sm font-medium text-gray-700">密码</label>
-              <input type="password" id="adminPassword" autocomplete="new-password" placeholder="如不修改密码，请留空" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-              <p class="mt-1 text-sm text-gray-500">留空表示不修改当前密码</p>
+              <label for="adminPassword" class="block text-sm font-medium text-gray-700">新密码</label>
+              <input type="password" id="adminPassword" autocomplete="new-password" placeholder="如不修改密码，请留空" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:outline-none sm:text-sm">
+              <p class="mt-1 text-xs text-gray-500">留空表示保持当前密码不变；修改后其他设备会话将失效。</p>
             </div>
           </div>
         </div>
-        
-        <div class="border-b border-gray-200 pb-6">
-          <h3 class="text-lg font-medium text-gray-900 mb-4">显示设置</h3>
-          
-          <div class="mb-6">
-            <label for="themeModeSelect" class="block text-sm font-medium text-gray-700 mb-1">主题模式</label>
-            <select id="themeModeSelect" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white sm:text-sm">
-              <option value="light">🌞 浅色模式</option>
-              <option value="dark">🌙 暗黑模式</option>
-              <option value="system">🖥️ 跟随系统</option>
+
+        <div class="ui-card p-6">
+          <h2 class="text-base font-semibold text-gray-900 mb-4"><i class="fas fa-palette accent-text mr-2"></i>显示与统计偏好</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label for="themeModeSelect" class="block text-sm font-medium text-gray-700 mb-1">主题模式</label>
+              <select id="themeModeSelect" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:outline-none bg-white sm:text-sm">
+                <option value="light">浅色模式</option>
+                <option value="dark">暗黑模式</option>
+                <option value="system">跟随系统</option>
+              </select>
+              <p class="mt-1 text-xs text-gray-500">也可随时点击右上角太阳/月亮图标快速切换。</p>
+            </div>
+            <div>
+              <label for="displayCurrency" class="block text-sm font-medium text-gray-700 mb-1">主统计币种</label>
+              <select id="displayCurrency" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:outline-none bg-white sm:text-sm">
+                <option value="CNY">CNY (¥) 人民币</option>
+                <option value="USD">USD ($) 美元</option>
+                <option value="HKD">HKD (HK$) 港币</option>
+                <option value="TWD">TWD (NT$) 新台币</option>
+                <option value="JPY">JPY (JP¥) 日元</option>
+                <option value="EUR">EUR (€) 欧元</option>
+                <option value="GBP">GBP (£) 英镑</option>
+                <option value="KRW">KRW (₩) 韩元</option>
+                <option value="TRY">TRY (₺) 土耳其里拉</option>
+              </select>
+              <p class="mt-1 text-xs text-gray-500">仪表盘与列表汇总条将按实时汇率统一折合为此币种。</p>
+            </div>
+          </div>
+          <div class="mt-5 pt-4 border-t border-gray-100">
+            <label class="inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="showLunarGlobal" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none" checked>
+              <span class="ml-2 text-sm text-gray-700">在通知消息中包含农历日期</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="ui-card p-6">
+          <h2 class="text-base font-semibold text-gray-900 mb-4"><i class="fas fa-globe-asia accent-text mr-2"></i>时区设置</h2>
+          <div class="max-w-md">
+            <label for="timezone" class="block text-sm font-medium text-gray-700 mb-1">业务时区</label>
+            <select id="timezone" name="timezone" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:outline-none bg-white sm:text-sm">
+              <optgroup label="推荐">
+                <option value="Asia/Shanghai">中国标准时间（UTC+8）</option>
+              </optgroup>
+              <optgroup label="其它常用时区">
+                <option value="Asia/Hong_Kong">香港时间（UTC+8）</option>
+                <option value="Asia/Taipei">台北时间（UTC+8）</option>
+                <option value="Asia/Singapore">新加坡时间（UTC+8）</option>
+                <option value="Asia/Tokyo">日本时间（UTC+9）</option>
+                <option value="Asia/Seoul">韩国时间（UTC+9）</option>
+                <option value="UTC">世界标准时间（UTC+0）</option>
+                <option value="America/New_York">美国东部时间（UTC-5）</option>
+                <option value="America/Chicago">美国中部时间（UTC-6）</option>
+                <option value="America/Denver">美国山地时间（UTC-7）</option>
+                <option value="America/Los_Angeles">美国太平洋时间（UTC-8）</option>
+                <option value="Europe/London">英国时间（UTC+0）</option>
+                <option value="Europe/Paris">巴黎时间（UTC+1）</option>
+                <option value="Europe/Berlin">柏林时间（UTC+1）</option>
+                <option value="Europe/Moscow">莫斯科时间（UTC+3）</option>
+                <option value="Australia/Sydney">悉尼时间（UTC+10）</option>
+                <option value="Australia/Melbourne">墨尔本时间（UTC+10）</option>
+                <option value="Pacific/Auckland">奥克兰时间（UTC+12）</option>
+              </optgroup>
             </select>
-            <p class="mt-1 text-sm text-gray-500">选择系统的外观风格</p>
-          </div>
-          
-          <div class="mb-6">
-            <label class="inline-flex items-center">
-              <input type="checkbox" id="showLunarGlobal" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" checked>
-              <span class="ml-2 text-sm text-gray-700">在通知中显示农历日期</span>
-            </label>
-            <p class="mt-1 text-sm text-gray-500">控制是否在通知消息中包含农历日期信息</p>
+            <p class="mt-2 text-xs text-gray-500">所有到期天数、允许发送时段与 iCal 日历日期均按此时区计算。</p>
           </div>
         </div>
+      </section>
 
-
-        <div class="border-b border-gray-200 pb-6">
-          <h3 class="text-lg font-medium text-gray-900 mb-4">时区设置</h3>
-          <div class="mb-6">
-          <label for="timezone" class="block text-sm font-medium text-gray-700 mb-1">时区选择</label>
-          <select id="timezone" name="timezone" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
-            <optgroup label="🇨🇳 推荐">
-              <option value="Asia/Shanghai">中国标准时间（UTC+8）</option>
-            </optgroup>
-            <optgroup label="其它常用时区">
-              <option value="Asia/Hong_Kong">香港时间（UTC+8）</option>
-              <option value="Asia/Taipei">台北时间（UTC+8）</option>
-              <option value="Asia/Singapore">新加坡时间（UTC+8）</option>
-              <option value="Asia/Tokyo">日本时间（UTC+9）</option>
-              <option value="Asia/Seoul">韩国时间（UTC+9）</option>
-              <option value="UTC">世界标准时间（UTC+0）</option>
-              <option value="America/New_York">美国东部时间（UTC-5）</option>
-              <option value="America/Chicago">美国中部时间（UTC-6）</option>
-              <option value="America/Denver">美国山地时间（UTC-7）</option>
-              <option value="America/Los_Angeles">美国太平洋时间（UTC-8）</option>
-              <option value="Europe/London">英国时间（UTC+0）</option>
-              <option value="Europe/Paris">巴黎时间（UTC+1）</option>
-              <option value="Europe/Berlin">柏林时间（UTC+1）</option>
-              <option value="Europe/Moscow">莫斯科时间（UTC+3）</option>
-              <option value="Australia/Sydney">悉尼时间（UTC+10）</option>
-              <option value="Australia/Melbourne">墨尔本时间（UTC+10）</option>
-              <option value="Pacific/Auckland">奥克兰时间（UTC+12）</option>
-            </optgroup>
-          </select>
-            <p class="mt-1 text-sm text-gray-500">所有时间相关的判断（通知时段、剩余天数、日期显示）都按此时区计算。中国用户保持默认 <code>Asia/Shanghai</code> 即可。</p>
-          </div>
-        </div>
-
-        
-        <div class="border-b border-gray-200 pb-6">
-          <h3 class="text-lg font-medium text-gray-900 mb-4">通知设置</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <!-- Tab 2: 提醒与渠道 -->
+      <section class="tab-panel hidden space-y-5" id="tab-channels">
+        <!-- 24 小时可视化点选时段 -->
+        <div class="ui-card p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
             <div>
-              <label for="notificationHours" class="block text-sm font-medium text-gray-700">
-                允许发送的小时
-                <span id="tzLabelInline" class="text-indigo-600 font-semibold">（按上方时区）</span>
-              </label>
-              <input type="text" id="notificationHours" placeholder="例如：8 或 08, 12, 20；留空或 * = 每小时都可发"
-                class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-              <p class="mt-1 text-sm text-gray-500">
-                填 0–23 的整点（可多个，逗号分隔）。系统每小时检查一次：只有「当前整点」落在列表里才会发提醒。
-                <strong>留空或填 *</strong> 表示每个整点都可以发。
-                多个小时只是允许发送的时间窗口；同一订阅的同一日级规则当天成功发送后不会再次发送。
-              </p>
-              <div id="tzWindowPreview" class="mt-2 p-3 rounded-md border border-gray-200 bg-gray-50 text-sm leading-relaxed"></div>
+              <h2 class="text-base font-semibold text-gray-900">
+                <i class="far fa-clock accent-text mr-2"></i>允许发送的小时
+                <span id="tzLabelInline" class="text-xs accent-text font-medium ml-1">（按上方时区）</span>
+              </h2>
+              <p class="text-xs text-gray-500 mt-1">点击下方整点格子即可切换；未选任何格子表示全天每个整点都可发送。</p>
             </div>
-            <div class="bg-blue-50 border border-blue-200 rounded-md p-3 text-sm text-blue-900">
-              <p class="font-semibold mb-1"><i class="fas fa-lightbulb mr-1"></i>怎么理解？</p>
-              <ul class="list-disc pl-5 space-y-1">
-                <li>上面选的<strong>时区</strong>决定「现在几点」——中国用户一般选 <b>Asia/Shanghai（北京时间）</b>。</li>
-                <li>填 <code>08</code> = 只在<strong>北京时间早上 8 点那一小时</strong>发（约 8:00–8:59）。</li>
-                <li>现在若是 19 点，填了 08，则<strong>不会发</strong>，任务历史会写「不在允许发送的小时」——这是正常的。</li>
-                <li>改完后请点「保存配置」才会生效；下方预览会按输入框内容实时判断。</li>
-              </ul>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" id="hourPresetAll" class="btn-outline px-2.5 py-1 rounded text-xs font-medium">全天 (*)</button>
+              <button type="button" id="hourPreset8" class="btn-outline px-2.5 py-1 rounded text-xs font-medium">早 8 点</button>
+              <button type="button" id="hourPreset8And20" class="btn-outline px-2.5 py-1 rounded text-xs font-medium">早晚 8/20 点</button>
             </div>
           </div>
-          <div class="mb-6">
-            <label class="block text-sm font-medium text-gray-700 mb-3">通知方式（可多选）</label>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="telegram" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">Telegram</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="notifyx" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" checked>
-                <span class="ml-2 text-sm text-gray-700 font-semibold">NotifyX</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="webhook" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">Webhook 通知</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="wechatbot" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">企业微信机器人</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="email" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">邮件通知</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="bark" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">Bark</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="gotify" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">Gotify</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="serverchan" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">Server酱</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="ntfy" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">ntfy</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="pushplus" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">PushPlus</span>
-              </label>
-              <label class="inline-flex items-center">
-                <input type="checkbox" name="enabledNotifiers" value="wpush" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                <span class="ml-2 text-sm text-gray-700">WPUSH</span>
-              </label>
+          <div id="hourPickerGrid" class="hour-grid mb-3"></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+            <div>
+              <label for="notificationHours" class="block text-xs font-medium text-gray-600 mb-1">高级文本输入（与上方格子双向同步）</label>
+              <input type="text" id="notificationHours" placeholder="例如：08 或 08, 20；留空或 * = 每小时都可发"
+                class="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:outline-none sm:text-sm">
             </div>
-            <div class="mt-2 flex flex-wrap gap-4">
-              <a href="https://www.notifyx.cn/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
-                <i class="fas fa-external-link-alt ml-1"></i> NotifyX官网
-              </a>
-              <a href="https://webhook.site" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
-                <i class="fas fa-external-link-alt ml-1"></i> Webhook 调试工具
-              </a>
-              <a href="https://developer.work.weixin.qq.com/document/path/91770" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
-                <i class="fas fa-external-link-alt ml-1"></i> 企业微信机器人文档
-              </a>
-              <a href="https://developers.cloudflare.com/workers/tutorials/send-emails-with-resend/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
-                <i class="fas fa-external-link-alt ml-1"></i> 获取 Resend API Key
-              </a>
-              <a href="https://apps.apple.com/cn/app/bark-customed-notifications/id1403753865" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
-                <i class="fas fa-external-link-alt ml-1"></i> Bark iOS应用
-              </a>
-              <a href="https://sct.ftqq.com/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
-                <i class="fas fa-external-link-alt ml-1"></i> Server酱官网
-              </a>
-              <a href="https://www.pushplus.plus/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
-                <i class="fas fa-external-link-alt ml-1"></i> PushPlus官网
-              </a>
-              <a href="https://wpush.cn/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 text-sm">
-                <i class="fas fa-external-link-alt ml-1"></i> WPUSH官网
-              </a>
-            </div>
-          </div>
-
-          <div class="mb-6">
-            <label for="thirdPartyToken" class="block text-sm font-medium text-gray-700">第三方 API 访问令牌</label>
-            <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-              <input type="text" id="thirdPartyToken" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新"
-                class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-              <button type="button" id="generateThirdPartyToken" class="btn-info text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                <i class="fas fa-magic mr-2"></i>生成令牌
-              </button>
-              <button type="button" id="clearThirdPartyToken" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                <i class="fas fa-eraser mr-2"></i>清空
-              </button>
-            </div>
-            <p id="THIRD_PARTY_API_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-            <p class="mt-1 text-sm text-gray-500">调用 <code>POST /api/notify</code>（Bearer 头）或 <code>/api/notify/{token}</code> 时需携带此令牌；点击「清空」并保存可禁用第三方 API 推送。</p>
-          </div>
-
-          <div class="mb-6">
-            <label class="block text-sm font-medium text-gray-700 mb-3">调试设置</label>
-            <label class="inline-flex items-center cursor-pointer select-none">
-              <input type="checkbox" id="debugLogs" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-              <span class="ml-2 text-sm text-gray-700">开启调试日志（影响控制台输出）</span>
-            </label>
-          </div>
-
-          <div class="mb-6">
-            <label for="paymentHistoryLimit" class="block text-sm font-medium text-gray-700">支付历史保留条数</label>
-            <input type="number" id="paymentHistoryLimit" min="10" max="1000" step="1"
-              class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-              placeholder="默认 100">
-            <p class="mt-1 text-sm text-gray-500">自动续订与手动续订后仅保留最近 N 条支付历史（建议 50~200，默认 100）。</p>
-          </div>
-          
-          <div id="telegramConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">Telegram 配置</h4>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label for="tgBotToken" class="block text-sm font-medium text-gray-700">Bot Token</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="text" id="tgBotToken" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearTgBotToken" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="TG_BOT_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-              </div>
-              <div>
-                <label for="tgChatId" class="block text-sm font-medium text-gray-700">Chat ID</label>
-                <input type="text" id="tgChatId" placeholder="可从 @userinfobot 获取" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-              </div>
-              <div>
-                <label for="tgTopicId" class="block text-sm font-medium text-gray-700">Topic ID（可选）</label>
-                <input type="text" id="tgTopicId" placeholder="Forum 群组话题 ID，对应 message_thread_id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-xs text-gray-500">仅在开启 Topics 的群组中填写；留空则发送到普通会话/群组。</p>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testTelegramBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 Telegram 通知
-              </button>
-            </div>
-          </div>
-          
-          <div id="notifyxConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">NotifyX 配置</h4>
-            <div class="mb-4">
-              <label for="notifyxApiKey" class="block text-sm font-medium text-gray-700">API Key</label>
-              <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                <input type="text" id="notifyxApiKey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <button type="button" id="clearNotifyxApiKey" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                  <i class="fas fa-eraser mr-2"></i>清空
-                </button>
-              </div>
-              <p id="NOTIFYX_API_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-              <p class="mt-1 text-sm text-gray-500">从 <a href="https://www.notifyx.cn/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800">NotifyX平台</a> 获取的 API Key</p>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testNotifyXBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 NotifyX 通知
-              </button>
-            </div>
-          </div>
-
-          <div id="webhookConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">Webhook 通知 配置</h4>
-            <div class="grid grid-cols-1 gap-4 mb-4">
-              <div>
-                <label for="webhookUrl" class="block text-sm font-medium text-gray-700">Webhook 通知 URL</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="url" id="webhookUrl" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearWebhookUrl" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="WEBHOOK_URLStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-                <p class="mt-1 text-sm text-gray-500">请填写自建服务或第三方平台提供的 Webhook 地址，例如 <code>https://your-webhook-endpoint.com/path</code></p>
-              </div>
-              <div>
-                <label for="webhookMethod" class="block text-sm font-medium text-gray-700">请求方法</label>
-                <select id="webhookMethod" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <option value="POST">POST</option>
-                  <option value="GET">GET</option>
-                  <option value="PUT">PUT</option>
-                </select>
-              </div>
-              <div>
-                <label for="webhookHeaders" class="block text-sm font-medium text-gray-700">自定义请求头 (JSON格式，可选)</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-start gap-3">
-                  <textarea id="webhookHeaders" rows="3" placeholder='留空表示不修改；输入新值将更新' class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"></textarea>
-                  <button type="button" id="clearWebhookHeaders" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="WEBHOOK_HEADERSStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-                <p class="mt-1 text-sm text-gray-500">JSON格式的自定义请求头；直接留空表示保持原值不变，点「清空」并保存可恢复默认</p>
-              </div>
-              <div>
-                <label for="webhookTemplate" class="block text-sm font-medium text-gray-700">消息模板 (JSON格式，可选)</label>
-                <textarea id="webhookTemplate" rows="4" placeholder='{"title": "{{title}}", "content": "{{content}}", "timestamp": "{{timestamp}}"}' class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"></textarea>
-                <p class="mt-1 text-sm text-gray-500">支持变量: {{title}}, {{content}}, {{timestamp}}。留空使用默认格式</p>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testWebhookBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 Webhook 通知
-              </button>
-            </div>
-          </div>
-
-          <div id="wechatbotConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">企业微信机器人 配置</h4>
-            <div class="grid grid-cols-1 gap-4 mb-4">
-              <div>
-                <label for="wechatbotWebhook" class="block text-sm font-medium text-gray-700">机器人 Webhook URL</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="url" id="wechatbotWebhook" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearWechatbotWebhook" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="WECHATBOT_WEBHOOKStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-                <p class="mt-1 text-sm text-gray-500">从企业微信群聊中添加机器人获取的 Webhook URL</p>
-              </div>
-              <div>
-                <label for="wechatbotMsgType" class="block text-sm font-medium text-gray-700">消息类型</label>
-                <select id="wechatbotMsgType" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <option value="text">文本消息</option>
-                  <option value="markdown">Markdown消息</option>
-                </select>
-                <p class="mt-1 text-sm text-gray-500">选择发送的消息格式类型</p>
-              </div>
-              <div>
-                <label for="wechatbotAtMobiles" class="block text-sm font-medium text-gray-700">@手机号 (可选)</label>
-                <input type="text" id="wechatbotAtMobiles" placeholder="13800138000,13900139000" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-sm text-gray-500">需要@的手机号，多个用逗号分隔，留空则不@任何人</p>
-              </div>
-              <div>
-                <label for="wechatbotAtAll" class="block text-sm font-medium text-gray-700 mb-2">@所有人</label>
-                <label class="inline-flex items-center">
-                  <input type="checkbox" id="wechatbotAtAll" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                  <span class="ml-2 text-sm text-gray-700">发送消息时@所有人</span>
-                </label>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testWechatBotBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 企业微信机器人
-              </button>
-            </div>
-          </div>
-
-          <div id="emailConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">邮件通知 配置</h4>
-            <div class="grid grid-cols-1 gap-4 mb-4">
-              <div>
-                <label for="resendApiKey" class="block text-sm font-medium text-gray-700">Resend API Key</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="text" id="resendApiKey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearResendApiKey" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="RESEND_API_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-                <p class="mt-1 text-sm text-gray-500">从 <a href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800">Resend控制台</a> 获取的 API Key</p>
-              </div>
-              <div>
-                <label for="emailFrom" class="block text-sm font-medium text-gray-700">发件人邮箱</label>
-                <input type="email" id="emailFrom" placeholder="noreply@yourdomain.com" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-sm text-gray-500">必须是已在Resend验证的域名邮箱</p>
-              </div>
-              <div>
-                <label for="emailFromName" class="block text-sm font-medium text-gray-700">发件人名称</label>
-                <input type="text" id="emailFromName" placeholder="订阅提醒系统" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-sm text-gray-500">显示在邮件中的发件人名称</p>
-              </div>
-              <div>
-                <label for="emailTo" class="block text-sm font-medium text-gray-700">收件人邮箱</label>
-                <input type="email" id="emailTo" placeholder="user@example.com" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-sm text-gray-500">接收通知邮件的邮箱地址</p>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testEmailBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 邮件通知
-              </button>
-            </div>
-          </div>
-
-          <div id="barkConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">Bark 配置</h4>
-            <div class="grid grid-cols-1 gap-4 mb-4">
-              <div>
-                <label for="barkServer" class="block text-sm font-medium text-gray-700">服务器地址</label>
-                <input type="url" id="barkServer" placeholder="https://api.day.app" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-sm text-gray-500">Bark 服务器地址，默认为官方服务器，也可以使用自建服务器</p>
-              </div>
-              <div>
-                <label for="barkDeviceKey" class="block text-sm font-medium text-gray-700">设备Key</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="text" id="barkDeviceKey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearBarkDeviceKey" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="BARK_DEVICE_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-                <p class="mt-1 text-sm text-gray-500">从 <a href="https://apps.apple.com/cn/app/bark-customed-notifications/id1403753865" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800">Bark iOS 应用</a> 中获取的设备Key</p>
-              </div>
-              <div>
-                <label for="barkIsArchive" class="block text-sm font-medium text-gray-700 mb-2">保存推送</label>
-                <label class="inline-flex items-center">
-                  <input type="checkbox" id="barkIsArchive" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                  <span class="ml-2 text-sm text-gray-700">保存推送到历史记录</span>
-                </label>
-                <p class="mt-1 text-sm text-gray-500">勾选后推送消息会保存到 Bark 的历史记录中</p>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testBarkBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 Bark 通知
-              </button>
-            </div>
-          </div>
-
-          <div id="gotifyConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">Gotify 配置</h4>
-            <div class="grid grid-cols-1 gap-4 mb-4">
-              <div>
-                <label for="gotifyServerUrl" class="block text-sm font-medium text-gray-700">Server URL</label>
-                <input type="url" id="gotifyServerUrl" placeholder="https://gotify.example.com" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-sm text-gray-500">你的 Gotify 服务地址（不需要带 /message）。</p>
-              </div>
-              <div>
-                <label for="gotifyAppToken" class="block text-sm font-medium text-gray-700">Application Token</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="text" id="gotifyAppToken" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearGotifyAppToken" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="GOTIFY_APP_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testGotifyBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 Gotify 通知
-              </button>
-            </div>
-          </div>
-
-          
-          <div id="ntfyConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">ntfy 配置</h4>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label for="ntfyServer" class="block text-sm font-medium text-gray-700">Server URL</label>
-                <input type="url" id="ntfyServer" placeholder="https://ntfy.sh" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <p class="mt-1 text-sm text-gray-500">公共服务器可用 https://ntfy.sh，也可填自建地址。</p>
-              </div>
-              <div>
-                <label for="ntfyTopic" class="block text-sm font-medium text-gray-700">Topic（主题）</label>
-                <input type="text" id="ntfyTopic" placeholder="例如 my-substracker-alerts" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-              </div>
-              <div class="md:col-span-2">
-                <label for="ntfyToken" class="block text-sm font-medium text-gray-700">Access Token（可选）</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="text" id="ntfyToken" autocomplete="new-password" placeholder="留空表示不修改；受保护主题时填写" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearNtfyToken" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="NTFY_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testNtfyBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 ntfy 通知
-              </button>
-            </div>
-          </div>
-
-<div id="serverchanConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">Server酱 配置</h4>
-            <div class="grid grid-cols-1 gap-4 mb-4">
-              <div>
-                <label for="serverchanSendKey" class="block text-sm font-medium text-gray-700">SendKey</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="text" id="serverchanSendKey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearServerchanSendKey" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="SERVERCHAN_SENDKEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-                <p class="mt-1 text-sm text-gray-500">支持 Server酱 Turbo（<code>SCT...</code>）、Server酱 3（<code>sctp...</code>）与 <a href="https://doc.max.ft07.com/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800">Server酱 Max</a>（<code>scx-...</code>），可从 <a href="https://sct.ftqq.com/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800">Server酱</a> 获取 SendKey</p>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testServerchanBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 Server酱 通知
-              </button>
-            </div>
-          </div>
-
-          <div id="pushplusConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">PushPlus 配置</h4>
-            <div class="grid grid-cols-1 gap-4 mb-4">
-              <div>
-                <label for="pushplusToken" class="block text-sm font-medium text-gray-700">Token</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="text" id="pushplusToken" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearPushplusToken" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="PUSHPLUS_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-              </div>
-              <div>
-                <label for="pushplusTopic" class="block text-sm font-medium text-gray-700">群组编码 Topic（可选）</label>
-                <input type="text" id="pushplusTopic" placeholder="留空则发送到个人渠道" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-              </div>
-              <div>
-                <label for="pushplusChannel" class="block text-sm font-medium text-gray-700">渠道（可选）</label>
-                <select id="pushplusChannel" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <option value="">默认</option>
-                  <option value="wechat">微信公众号</option>
-                  <option value="mail">邮件</option>
-                  <option value="sms">短信</option>
-                  <option value="webhook">Webhook</option>
-                </select>
-                <p class="mt-1 text-sm text-gray-500">具体可用渠道以 PushPlus 平台支持情况为准</p>
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testPushplusBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 PushPlus 通知
-              </button>
-            </div>
-          </div>
-
-          <div id="wpushConfig" class="config-section">
-            <h4 class="text-md font-medium text-gray-900 mb-3">WPUSH 配置</h4>
-            <div class="grid grid-cols-1 gap-4 mb-4">
-              <div>
-                <label for="wpushApikey" class="block text-sm font-medium text-gray-700">API Key</label>
-                <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <input type="text" id="wpushApikey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <button type="button" id="clearWpushApikey" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap">
-                    <i class="fas fa-eraser mr-2"></i>清空
-                  </button>
-                </div>
-                <p id="WPUSH_APIKEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
-                <p class="mt-1 text-sm text-gray-500">从 <a href="https://wpush.cn/settings" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800">WPUSH 设置页</a> 获取 API Key</p>
-              </div>
-              <div>
-                <label for="wpushChannel" class="block text-sm font-medium text-gray-700">渠道（可选）</label>
-                <select id="wpushChannel" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                  <option value="">默认</option>
-                  <option value="wechat">微信公众号</option>
-                  <option value="app">App</option>
-                  <option value="sms">短信</option>
-                  <option value="mail">邮件</option>
-                  <option value="webhook">Webhook</option>
-                  <option value="dingtalk">钉钉</option>
-                  <option value="feishu">飞书</option>
-                  <option value="wechat_work">企业微信</option>
-                  <option value="clawbot">微信 ClawBot</option>
-                  <option value="qqbot">QQ 机器人</option>
-                </select>
-                <p class="mt-1 text-sm text-gray-500">具体可用渠道以 <a href="https://wpush.cn/docs" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800">WPUSH 文档</a> 为准</p>
-              </div>
-              <div>
-                <label for="wpushTopicCode" class="block text-sm font-medium text-gray-700">Topic 编码（可选）</label>
-                <input type="text" id="wpushTopicCode" placeholder="留空则按个人渠道推送" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" id="testWpushBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-                <i class="fas fa-paper-plane mr-2"></i>测试 WPUSH 通知
-              </button>
-            </div>
+            <div id="tzWindowPreview" class="p-3 rounded-lg border border-gray-200 bg-gray-50 text-xs leading-relaxed"></div>
           </div>
         </div>
 
-        <div class="flex justify-end">
-          <button type="submit" class="btn-primary text-white px-6 py-2 rounded-md text-sm font-medium">
-            <i class="fas fa-save mr-2"></i>保存配置
-          </button>
+        <!-- 折叠式渠道卡片列表（11 个渠道） -->
+        <div class="ui-card p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-gray-900">
+                <i class="fas fa-paper-plane accent-text mr-2"></i>通知渠道
+                <span id="enabledChannelCount" class="ml-1 text-xs font-medium accent-text">已启用 0 / 11</span>
+              </h2>
+              <p class="text-xs text-gray-500 mt-1">勾选即可启用并自动展开配置；未启用渠道默认折叠，点击行头可随时展开。</p>
+            </div>
+            <div class="segmented-control">
+              <button type="button" class="segmented-btn active" id="channelFilterAll">全部 (11)</button>
+              <button type="button" class="segmented-btn" id="channelFilterEnabled">仅看已启用</button>
+            </div>
+          </div>
+
+          <div class="space-y-3" id="channelAccordion">
+            <!-- Telegram -->
+            <div id="telegramConfig" class="channel-card" data-channel="telegram">
+              <div class="channel-card-header" data-toggle-channel="telegram">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="telegram" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">Telegram</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">Bot 消息 / Forum 话题</span>
+                  <span class="channel-badge off" data-badge="telegram">未启用</span>
+                </div>
+                <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <label for="tgBotToken" class="block text-sm font-medium text-gray-700">Bot Token</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="text" id="tgBotToken" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearTgBotToken" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="TG_BOT_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                  <div>
+                    <label for="tgChatId" class="block text-sm font-medium text-gray-700">Chat ID</label>
+                    <input type="text" id="tgChatId" placeholder="可从 @userinfobot 获取" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                  <div class="md:col-span-2">
+                    <label for="tgTopicId" class="block text-sm font-medium text-gray-700">Topic ID（可选）</label>
+                    <input type="text" id="tgTopicId" placeholder="Forum 群组话题 ID，对应 message_thread_id" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testTelegramBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 Telegram 通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- NotifyX -->
+            <div id="notifyxConfig" class="channel-card" data-channel="notifyx">
+              <div class="channel-card-header" data-toggle-channel="notifyx">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="notifyx" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none" checked>
+                  <span class="font-medium text-sm text-gray-900">NotifyX</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">多端聚合推送</span>
+                  <span class="channel-badge off" data-badge="notifyx">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://www.notifyx.cn/" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link">官网 <i class="fas fa-external-link-alt"></i></a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="mb-4">
+                  <label for="notifyxApiKey" class="block text-sm font-medium text-gray-700">API Key</label>
+                  <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <input type="text" id="notifyxApiKey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                    <button type="button" id="clearNotifyxApiKey" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                  </div>
+                  <p id="NOTIFYX_API_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testNotifyXBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 NotifyX 通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bark -->
+            <div id="barkConfig" class="channel-card" data-channel="bark">
+              <div class="channel-card-header" data-toggle-channel="bark">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="bark" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">Bark</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">iOS 轻量推送</span>
+                  <span class="channel-badge off" data-badge="bark">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://apps.apple.com/cn/app/bark-customed-notifications/id1403753865" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link">App Store <i class="fas fa-external-link-alt"></i></a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 gap-4 mb-4">
+                  <div>
+                    <label for="barkServer" class="block text-sm font-medium text-gray-700">服务器地址</label>
+                    <input type="url" id="barkServer" placeholder="https://api.day.app" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                  <div>
+                    <label for="barkDeviceKey" class="block text-sm font-medium text-gray-700">设备 Key</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="text" id="barkDeviceKey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearBarkDeviceKey" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="BARK_DEVICE_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                  <label class="inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="barkIsArchive" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                    <span class="ml-2 text-sm text-gray-700">保存推送到 Bark 历史记录</span>
+                  </label>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testBarkBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 Bark 通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ntfy -->
+            <div id="ntfyConfig" class="channel-card" data-channel="ntfy">
+              <div class="channel-card-header" data-toggle-channel="ntfy">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="ntfy" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">ntfy</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">开源自建主题推送</span>
+                  <span class="channel-badge off" data-badge="ntfy">未启用</span>
+                </div>
+                <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <label for="ntfyServer" class="block text-sm font-medium text-gray-700">Server URL</label>
+                    <input type="url" id="ntfyServer" placeholder="https://ntfy.sh" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                  <div>
+                    <label for="ntfyTopic" class="block text-sm font-medium text-gray-700">Topic（主题）</label>
+                    <input type="text" id="ntfyTopic" placeholder="例如 my-substracker-alerts" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                  <div class="md:col-span-2">
+                    <label for="ntfyToken" class="block text-sm font-medium text-gray-700">Access Token（可选）</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="text" id="ntfyToken" autocomplete="new-password" placeholder="留空表示不修改；受保护主题时填写" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearNtfyToken" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="NTFY_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testNtfyBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 ntfy 通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 企业微信 -->
+            <div id="wechatbotConfig" class="channel-card" data-channel="wechatbot">
+              <div class="channel-card-header" data-toggle-channel="wechatbot">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="wechatbot" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">企业微信机器人</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">微信群 Webhook</span>
+                  <span class="channel-badge off" data-badge="wechatbot">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://developer.work.weixin.qq.com/document/path/91770" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link">文档 <i class="fas fa-external-link-alt"></i></a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 gap-4 mb-4">
+                  <div>
+                    <label for="wechatbotWebhook" class="block text-sm font-medium text-gray-700">机器人 Webhook URL</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="url" id="wechatbotWebhook" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearWechatbotWebhook" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="WECHATBOT_WEBHOOKStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label for="wechatbotMsgType" class="block text-sm font-medium text-gray-700">消息类型</label>
+                      <select id="wechatbotMsgType" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                        <option value="text">文本消息</option>
+                        <option value="markdown">Markdown消息</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="wechatbotAtMobiles" class="block text-sm font-medium text-gray-700">@手机号（可选）</label>
+                      <input type="text" id="wechatbotAtMobiles" placeholder="13800138000,13900139000" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                    </div>
+                  </div>
+                  <label class="inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="wechatbotAtAll" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                    <span class="ml-2 text-sm text-gray-700">发送消息时 @所有人</span>
+                  </label>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testWechatBotBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试企业微信机器人</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Server酱 -->
+            <div id="serverchanConfig" class="channel-card" data-channel="serverchan">
+              <div class="channel-card-header" data-toggle-channel="serverchan">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="serverchan" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">Server酱</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">Turbo / SC3 / Max</span>
+                  <span class="channel-badge off" data-badge="serverchan">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://sct.ftqq.com/" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link">官网 <i class="fas fa-external-link-alt"></i></a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="mb-4">
+                  <label for="serverchanSendKey" class="block text-sm font-medium text-gray-700">SendKey</label>
+                  <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <input type="text" id="serverchanSendKey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                    <button type="button" id="clearServerchanSendKey" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                  </div>
+                  <p id="SERVERCHAN_SENDKEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  <p class="mt-1 text-xs text-gray-500">支持 Server酱 Turbo（<code>SCT...</code>）、Server酱 3（<code>sctp...</code>）与 <a href="https://doc.max.ft07.com/" target="_blank" rel="noopener noreferrer" class="accent-text hover:underline">Server酱 Max</a>（<code>scx-...</code>）。</p>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testServerchanBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 Server酱 通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- PushPlus -->
+            <div id="pushplusConfig" class="channel-card" data-channel="pushplus">
+              <div class="channel-card-header" data-toggle-channel="pushplus">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="pushplus" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">PushPlus</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">微信公众号 / 邮件</span>
+                  <span class="channel-badge off" data-badge="pushplus">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://www.pushplus.plus/" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link">官网 <i class="fas fa-external-link-alt"></i></a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div class="md:col-span-2">
+                    <label for="pushplusToken" class="block text-sm font-medium text-gray-700">Token</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="text" id="pushplusToken" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearPushplusToken" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="PUSHPLUS_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                  <div>
+                    <label for="pushplusTopic" class="block text-sm font-medium text-gray-700">群组编码 Topic（可选）</label>
+                    <input type="text" id="pushplusTopic" placeholder="留空则发送到个人渠道" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                  <div>
+                    <label for="pushplusChannel" class="block text-sm font-medium text-gray-700">渠道（可选）</label>
+                    <select id="pushplusChannel" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <option value="">默认</option>
+                      <option value="wechat">微信公众号</option>
+                      <option value="mail">邮件</option>
+                      <option value="sms">短信</option>
+                      <option value="webhook">Webhook</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testPushplusBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 PushPlus 通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- WPUSH -->
+            <div id="wpushConfig" class="channel-card" data-channel="wpush">
+              <div class="channel-card-header" data-toggle-channel="wpush">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="wpush" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">WPUSH</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">多通道消息推送</span>
+                  <span class="channel-badge off" data-badge="wpush">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://wpush.cn/" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link">官网 <i class="fas fa-external-link-alt"></i></a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div class="md:col-span-2">
+                    <label for="wpushApikey" class="block text-sm font-medium text-gray-700">API Key</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="text" id="wpushApikey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearWpushApikey" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="WPUSH_APIKEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                  <div>
+                    <label for="wpushChannel" class="block text-sm font-medium text-gray-700">渠道（可选）</label>
+                    <select id="wpushChannel" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <option value="">默认</option>
+                      <option value="wechat">微信公众号</option>
+                      <option value="app">App</option>
+                      <option value="sms">短信</option>
+                      <option value="mail">邮件</option>
+                      <option value="webhook">Webhook</option>
+                      <option value="dingtalk">钉钉</option>
+                      <option value="feishu">飞书</option>
+                      <option value="wechat_work">企业微信</option>
+                      <option value="clawbot">微信 ClawBot</option>
+                      <option value="qqbot">QQ 机器人</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="wpushTopicCode" class="block text-sm font-medium text-gray-700">Topic 编码（可选）</label>
+                    <input type="text" id="wpushTopicCode" placeholder="留空则按个人渠道推送" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testWpushBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 WPUSH 通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Email / Resend -->
+            <div id="emailConfig" class="channel-card" data-channel="email">
+              <div class="channel-card-header" data-toggle-channel="email">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="email" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">邮件通知 (Resend)</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">自定义域名邮件</span>
+                  <span class="channel-badge off" data-badge="email">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://developers.cloudflare.com/workers/tutorials/send-emails-with-resend/" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link">教程 <i class="fas fa-external-link-alt"></i></a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div class="md:col-span-2">
+                    <label for="resendApiKey" class="block text-sm font-medium text-gray-700">Resend API Key</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="text" id="resendApiKey" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearResendApiKey" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="RESEND_API_KEYStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                  <div>
+                    <label for="emailFrom" class="block text-sm font-medium text-gray-700">发件人邮箱</label>
+                    <input type="email" id="emailFrom" placeholder="noreply@yourdomain.com" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                  <div>
+                    <label for="emailFromName" class="block text-sm font-medium text-gray-700">发件人名称</label>
+                    <input type="text" id="emailFromName" placeholder="订阅提醒系统" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                  <div class="md:col-span-2">
+                    <label for="emailTo" class="block text-sm font-medium text-gray-700">收件人邮箱</label>
+                    <input type="email" id="emailTo" placeholder="user@example.com" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testEmailBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试邮件通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gotify -->
+            <div id="gotifyConfig" class="channel-card" data-channel="gotify">
+              <div class="channel-card-header" data-toggle-channel="gotify">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="gotify" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">Gotify</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">自建通知服务</span>
+                  <span class="channel-badge off" data-badge="gotify">未启用</span>
+                </div>
+                <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 gap-4 mb-4">
+                  <div>
+                    <label for="gotifyServerUrl" class="block text-sm font-medium text-gray-700">Server URL</label>
+                    <input type="url" id="gotifyServerUrl" placeholder="https://gotify.example.com" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                  </div>
+                  <div>
+                    <label for="gotifyAppToken" class="block text-sm font-medium text-gray-700">Application Token</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="text" id="gotifyAppToken" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearGotifyAppToken" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="GOTIFY_APP_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testGotifyBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 Gotify 通知</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Webhook -->
+            <div id="webhookConfig" class="channel-card" data-channel="webhook">
+              <div class="channel-card-header" data-toggle-channel="webhook">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" name="enabledNotifiers" value="webhook" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                  <span class="font-medium text-sm text-gray-900">Webhook（通用推荐）</span>
+                  <span class="text-xs text-gray-500 hidden sm:inline">接入任意第三方推送</span>
+                  <span class="channel-badge off" data-badge="webhook">未启用</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a href="https://webhook.site" target="_blank" rel="noopener noreferrer" class="text-xs accent-text hover:underline channel-ext-link">调试 <i class="fas fa-external-link-alt"></i></a>
+                  <i class="fas fa-chevron-down text-xs text-gray-400 channel-chevron"></i>
+                </div>
+              </div>
+              <div class="channel-card-body hidden">
+                <div class="grid grid-cols-1 gap-4 mb-4">
+                  <div>
+                    <label for="webhookUrl" class="block text-sm font-medium text-gray-700">Webhook URL</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input type="url" id="webhookUrl" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <button type="button" id="clearWebhookUrl" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="WEBHOOK_URLStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                  <div>
+                    <label for="webhookMethod" class="block text-sm font-medium text-gray-700">请求方法</label>
+                    <select id="webhookMethod" class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+                      <option value="POST">POST</option>
+                      <option value="GET">GET</option>
+                      <option value="PUT">PUT</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="webhookHeaders" class="block text-sm font-medium text-gray-700">自定义请求头（JSON，可选）</label>
+                    <div class="mt-1 flex flex-col sm:flex-row sm:items-start gap-2">
+                      <textarea id="webhookHeaders" rows="2" placeholder="留空表示不修改；输入新值将更新" class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm"></textarea>
+                      <button type="button" id="clearWebhookHeaders" class="btn-outline px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+                    </div>
+                    <p id="WEBHOOK_HEADERSStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+                  </div>
+                  <div>
+                    <label for="webhookTemplate" class="block text-sm font-medium text-gray-700">消息模板（JSON，可选）</label>
+                    <textarea id="webhookTemplate" rows="3" placeholder='{"title": "{{title}}", "content": "{{content}}", "timestamp": "{{timestamp}}"}' class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm"></textarea>
+                    <p class="mt-1 text-xs text-gray-500">支持变量：<code>{{title}}</code>、<code>{{content}}</code>、<code>{{timestamp}}</code>。留空使用默认结构。</p>
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="testWebhookBtn" class="btn-secondary px-4 py-1.5 rounded-md text-xs font-medium"><i class="fas fa-paper-plane mr-1.5"></i>测试 Webhook 通知</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </form>
+      </section>
 
-      <!-- 备份与恢复（不在 configForm 内，避免触发表单提交） -->
-      <div class="config-section active mt-8" id="backupSection">
-        <h3 class="text-lg font-semibold text-gray-800 mb-2">
-          <i class="fas fa-file-export text-indigo-500 mr-2"></i>数据备份与恢复
-        </h3>
-        <p class="text-sm text-gray-500 mb-4">
-          导出系统配置、订阅列表与提醒规则，便于换账号部署或升级迁移。
-          默认导出<strong>不含</strong> Bot Token / API Key 等密钥；需要时可勾选「包含敏感配置」。
-        </p>
+      <!-- Tab 3: 外部集成 -->
+      <section class="tab-panel hidden space-y-5" id="tab-integrations">
+        <!-- iCal 日历订阅 -->
+        <div class="ui-card p-6">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-semibold text-gray-900"><i class="far fa-calendar-alt accent-text mr-2"></i>iCal 日历订阅（.ics）</h2>
+              <p class="text-xs text-gray-500 mt-1">生成独立私密只读链接，直接在 Apple 日历 / Google 日历 / 飞书日历中同步所有启用中的订阅到期日（含提前 1 天日历提醒）。</p>
+            </div>
+            <span id="calendarStateBadge" class="channel-badge off">未启用</span>
+          </div>
+          <label for="calendarToken" class="block text-sm font-medium text-gray-700">日历访问令牌</label>
+          <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+            <input type="text" id="calendarToken" autocomplete="new-password" placeholder="点击「生成令牌」后保存生效；留空保持原值"
+              class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+            <button type="button" id="generateCalendarToken" class="btn-soft px-3.5 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-magic mr-1"></i>生成令牌</button>
+            <button type="button" id="clearCalendarToken" class="btn-outline px-3.5 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+          </div>
+          <p id="CALENDAR_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+          <div class="mt-4 p-3 rounded-lg bg-gray-50 border border-gray-200">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-medium text-gray-700">订阅地址</span>
+              <button type="button" id="copyCalendarFeedBtn" class="btn-outline px-2.5 py-1 rounded text-xs font-medium"><i class="far fa-copy mr-1"></i>复制地址</button>
+            </div>
+            <code id="calendarFeedPreview" class="text-xs break-all block text-gray-700">生成令牌并保存配置后，将使用 /api/calendar/&lt;你的令牌&gt;.ics 订阅</code>
+          </div>
+          <p class="mt-2 text-xs text-gray-500">提示：服务端不回显已保存的明文令牌。若忘记原地址，重新生成新令牌并保存即可（旧链接会立刻失效）。</p>
+        </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div class="bg-white border border-gray-200 rounded-lg p-4">
-            <h4 class="text-sm font-semibold text-gray-700 mb-3"><i class="fas fa-download mr-1"></i>导出备份</h4>
-            <label class="inline-flex items-center text-sm text-gray-700 mb-3 cursor-pointer">
-              <input type="checkbox" id="exportIncludeSecrets" class="form-checkbox h-4 w-4 text-indigo-600 rounded border-gray-300">
-              <span class="ml-2">包含通知渠道密钥（Token / API Key 等，不含管理员密码）</span>
+        <!-- 第三方通知 API -->
+        <div class="ui-card p-6">
+          <h2 class="text-base font-semibold text-gray-900 mb-1"><i class="fas fa-terminal accent-text mr-2"></i>第三方推送 API</h2>
+          <p class="text-xs text-gray-500 mb-4">允许其他脚本或监控系统调用 <code>POST /api/notify</code>（Bearer 头）或 <code>/api/notify/{token}</code> 复用本系统的全部通知渠道。</p>
+          <label for="thirdPartyToken" class="block text-sm font-medium text-gray-700">访问令牌</label>
+          <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+            <input type="text" id="thirdPartyToken" autocomplete="new-password" placeholder="留空表示不修改；输入新值将更新"
+              class="flex-1 border border-gray-300 rounded-md py-2 px-3 sm:text-sm">
+            <button type="button" id="generateThirdPartyToken" class="btn-soft px-3.5 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-magic mr-1"></i>生成令牌</button>
+            <button type="button" id="clearThirdPartyToken" class="btn-outline px-3.5 py-2 rounded-md text-xs font-medium whitespace-nowrap"><i class="fas fa-eraser mr-1"></i>清空</button>
+          </div>
+          <p id="THIRD_PARTY_API_TOKENStatus" class="mt-1 text-xs text-gray-500">加载中...</p>
+        </div>
+      </section>
+
+      <!-- Tab 4 中归属表单提交的维护选项 -->
+      <section class="tab-panel hidden space-y-5" id="tab-backup-form">
+        <div class="ui-card p-6">
+          <h2 class="text-base font-semibold text-gray-900 mb-4"><i class="fas fa-wrench accent-text mr-2"></i>维护与调试</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+            <div>
+              <label for="paymentHistoryLimit" class="block text-sm font-medium text-gray-700">支付历史保留条数</label>
+              <input type="number" id="paymentHistoryLimit" min="10" max="1000" step="1"
+                class="mt-1 block w-full border border-gray-300 rounded-md py-2 px-3 sm:text-sm" placeholder="默认 100">
+              <p class="mt-1 text-xs text-gray-500">单条订阅续订后保留的最近支付记录数（10–1000，默认 100）。</p>
+            </div>
+            <div class="pt-6">
+              <label class="inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="debugLogs" class="form-checkbox h-4 w-4 accent-text border-gray-300 rounded focus:outline-none">
+                <span class="ml-2 text-sm text-gray-700">开启调试日志（影响 Worker 控制台输出）</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </form>
+
+    <!-- 备份与恢复（独立于 configForm，避免触发表单提交） -->
+    <section class="tab-panel hidden mt-5" id="backupSection">
+      <div class="ui-card p-6">
+        <h2 class="text-base font-semibold text-gray-900 mb-1"><i class="fas fa-file-export accent-text mr-2"></i>数据备份与恢复</h2>
+        <p class="text-xs text-gray-500 mb-6">导出系统配置、订阅列表与提醒规则，便于迁移或升级回滚。默认导出<strong>不含</strong> Token 与 API Key。</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="p-4 rounded-lg border border-gray-200 bg-gray-50">
+            <h3 class="text-sm font-semibold text-gray-800 mb-3"><i class="fas fa-download mr-1.5"></i>导出备份</h3>
+            <label class="inline-flex items-start text-xs text-gray-700 mb-3 cursor-pointer">
+              <input type="checkbox" id="exportIncludeSecrets" class="form-checkbox h-4 w-4 accent-text rounded border-gray-300 mt-0.5">
+              <span class="ml-2">包含通知渠道密钥与令牌（不含管理员密码与会话密钥）</span>
             </label>
-            <p class="text-xs text-yellow-700 mb-3">勾选后请妥善保管 JSON 文件，勿上传公开仓库。</p>
-            <button type="button" id="exportBackupBtn" class="btn-secondary text-white px-4 py-2 rounded-md text-sm font-medium">
-              <i class="fas fa-file-download mr-2"></i>下载备份 JSON
+            <p class="text-xs text-yellow-700 mb-4">勾选后请妥善保管 JSON 文件，勿上传公开仓库。</p>
+            <button type="button" id="exportBackupBtn" class="btn-secondary px-4 py-2 rounded-md text-xs font-medium">
+              <i class="fas fa-file-download mr-1.5"></i>下载备份 JSON
             </button>
           </div>
-
-          <div class="bg-white border border-gray-200 rounded-lg p-4">
-            <h4 class="text-sm font-semibold text-gray-700 mb-3"><i class="fas fa-upload mr-1"></i>导入恢复</h4>
-            <input type="file" id="importBackupFile" accept="application/json,.json" class="block w-full text-sm text-gray-600 mb-3">
-            <div class="flex flex-col gap-2 mb-3">
-              <label class="inline-flex items-center text-sm text-gray-700 cursor-pointer">
-                <input type="radio" name="importMode" value="merge" class="form-radio h-4 w-4 text-indigo-600" checked>
+          <div class="p-4 rounded-lg border border-gray-200 bg-gray-50">
+            <h3 class="text-sm font-semibold text-gray-800 mb-3"><i class="fas fa-upload mr-1.5"></i>导入恢复</h3>
+            <input type="file" id="importBackupFile" accept="application/json,.json" class="block w-full text-xs text-gray-600 mb-3">
+            <div class="flex flex-col gap-2 mb-4">
+              <label class="inline-flex items-center text-xs text-gray-700 cursor-pointer">
+                <input type="radio" name="importMode" value="merge" class="form-radio h-4 w-4 accent-text" checked>
                 <span class="ml-2">合并（按 ID 覆盖同名订阅，保留其余）</span>
               </label>
-              <label class="inline-flex items-center text-sm text-gray-700 cursor-pointer">
-                <input type="radio" name="importMode" value="replace" class="form-radio h-4 w-4 text-indigo-600">
+              <label class="inline-flex items-center text-xs text-gray-700 cursor-pointer">
+                <input type="radio" name="importMode" value="replace" class="form-radio h-4 w-4 accent-text">
                 <span class="ml-2">覆盖（删除现有订阅后整包导入）</span>
               </label>
-              <label class="inline-flex items-center text-sm text-gray-700 cursor-pointer">
-                <input type="checkbox" id="importIncludeSecrets" class="form-checkbox h-4 w-4 text-indigo-600 rounded border-gray-300">
-                <span class="ml-2">应用备份中的敏感配置（仅当备份含密钥时有效）</span>
+              <label class="inline-flex items-center text-xs text-gray-700 cursor-pointer">
+                <input type="checkbox" id="importIncludeSecrets" class="form-checkbox h-4 w-4 accent-text rounded border-gray-300">
+                <span class="ml-2">应用备份中的敏感配置</span>
               </label>
             </div>
-            <button type="button" id="importBackupBtn" class="btn-warning text-white px-4 py-2 rounded-md text-sm font-medium">
-              <i class="fas fa-file-import mr-2"></i>从文件恢复
+            <button type="button" id="importBackupBtn" class="btn-warning px-4 py-2 rounded-md text-xs font-medium">
+              <i class="fas fa-file-import mr-1.5"></i>从文件恢复
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 
   <!-- 悬浮保存栏 -->
-  <div id="floatingSaveBar" class="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg py-3 px-6 flex justify-between items-center z-50 transform translate-y-full transition-transform duration-300" style="display:none;">
+  <div id="floatingSaveBar" class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg py-3 px-6 flex justify-between items-center z-50 transform translate-y-full transition-transform duration-300" style="display:none;">
     <span class="text-sm text-gray-600"><i class="fas fa-exclamation-circle text-yellow-500 mr-2"></i>有未保存的更改</span>
-    <button type="button" onclick="document.getElementById('configForm').requestSubmit()" class="btn-primary text-white px-5 py-2 rounded-md text-sm font-medium">
-      <i class="fas fa-save mr-2"></i>保存配置
+    <button type="button" onclick="document.getElementById('configForm').requestSubmit()" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium">
+      <i class="fas fa-save mr-1.5"></i>保存配置
     </button>
   </div>
 
   <script>
-    // 统一 API 请求封装：401 自动跳转登录页
+    const ALL_CHANNELS_META = [
+      { id: 'telegram', secret: 'TG_BOT_TOKEN' },
+      { id: 'notifyx', secret: 'NOTIFYX_API_KEY' },
+      { id: 'bark', secret: 'BARK_DEVICE_KEY' },
+      { id: 'ntfy', secret: 'NTFY_TOKEN' },
+      { id: 'wechatbot', secret: 'WECHATBOT_WEBHOOK' },
+      { id: 'serverchan', secret: 'SERVERCHAN_SENDKEY' },
+      { id: 'pushplus', secret: 'PUSHPLUS_TOKEN' },
+      { id: 'wpush', secret: 'WPUSH_APIKEY' },
+      { id: 'email', secret: 'RESEND_API_KEY' },
+      { id: 'gotify', secret: 'GOTIFY_APP_TOKEN' },
+      { id: 'webhook', secret: 'WEBHOOK_URL' }
+    ];
+
+    let showOnlyEnabledChannels = false;
+    let lastGeneratedCalendarToken = '';
+
     async function apiFetch(url, options) {
       const response = await fetch(url, options);
       if (response.status === 401) {
@@ -800,17 +805,13 @@
       if (!duration) duration = type === 'error' ? 6000 : type === 'warning' ? 4500 : 3000;
       const container = document.getElementById('toast-container');
       while (container.children.length >= 5) container.removeChild(container.firstChild);
-
       const toast = document.createElement('div');
       toast.className = 'toast ' + type;
-      
       const icon = type === 'success' ? 'check-circle' :
                    type === 'error' ? 'exclamation-circle' :
                    type === 'warning' ? 'exclamation-triangle' : 'info-circle';
-      
       toast.innerHTML = '<div class="flex items-center"><i class="fas fa-' + icon + ' mr-2"></i><span class="toast-msg"></span></div><span class="toast-close" onclick="this.parentElement.remove()">&times;</span>';
       toast.querySelector('.toast-msg').textContent = message;
-      
       container.appendChild(toast);
       setTimeout(() => toast.classList.add('show'), 50);
       const timer = setTimeout(() => {
@@ -820,7 +821,6 @@
       toast.querySelector('.toast-close').addEventListener('click', () => clearTimeout(timer));
     }
 
-    // 记录用户是否点击了“清空”某个密钥字段；保存时会提交给后端处理
     const CLEAR_SECRET_FIELDS = new Set();
     let configDirty = false;
 
@@ -850,10 +850,57 @@
       }
     }
 
+    function activateTab(tabName) {
+      const valid = ['general', 'channels', 'integrations', 'backup'];
+      const target = valid.includes(tabName) ? tabName : 'general';
+      document.querySelectorAll('.settings-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === target);
+      });
+      document.getElementById('tab-general').classList.toggle('hidden', target !== 'general');
+      document.getElementById('tab-channels').classList.toggle('hidden', target !== 'channels');
+      document.getElementById('tab-integrations').classList.toggle('hidden', target !== 'integrations');
+      document.getElementById('tab-backup-form').classList.toggle('hidden', target !== 'backup');
+      document.getElementById('backupSection').classList.toggle('hidden', target !== 'backup');
+      if (window.location.hash !== '#' + target) {
+        history.replaceState(null, '', '#' + target);
+      }
+    }
+
+    document.querySelectorAll('.settings-tab').forEach(btn => {
+      btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+    });
+    window.addEventListener('hashchange', () => {
+      const hash = window.location.hash.replace(/^#/, '');
+      if (hash) activateTab(hash);
+    });
+
     function setSecretStatus(key, text) {
       const el = document.getElementById(key + 'Status');
-      if (!el) return;
-      el.textContent = text;
+      if (el) el.textContent = text;
+    }
+
+    function updateCalendarPreview() {
+      const badge = document.getElementById('calendarStateBadge');
+      const preview = document.getElementById('calendarFeedPreview');
+      const tokenInput = document.getElementById('calendarToken');
+      const typed = tokenInput ? tokenInput.value.trim() : '';
+      const configured = Boolean(window.SECRET_CONFIGURED && window.SECRET_CONFIGURED.CALENDAR_TOKEN);
+      const cleared = CLEAR_SECRET_FIELDS.has('CALENDAR_TOKEN');
+
+      if (typed) {
+        if (badge) { badge.className = 'channel-badge configured'; badge.textContent = '待保存生效'; }
+        if (preview) preview.textContent = `${window.location.origin}/api/calendar/${typed}.ics`;
+      } else if (configured && !cleared) {
+        if (badge) { badge.className = 'channel-badge on'; badge.textContent = '已启用'; }
+        if (preview) {
+          preview.textContent = lastGeneratedCalendarToken
+            ? `${window.location.origin}/api/calendar/${lastGeneratedCalendarToken}.ics`
+            : `${window.location.origin}/api/calendar/<已保存的令牌>.ics（已隐藏，如忘记可重新生成）`;
+        }
+      } else {
+        if (badge) { badge.className = 'channel-badge off'; badge.textContent = cleared ? '保存后禁用' : '未启用'; }
+        if (preview) preview.textContent = '生成令牌并保存配置后，将使用 /api/calendar/<你的令牌>.ics 订阅';
+      }
     }
 
     function updateAllSecretStatus() {
@@ -866,11 +913,14 @@
       setSecretStatus('RESEND_API_KEY', cfg.RESEND_API_KEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('BARK_DEVICE_KEY', cfg.BARK_DEVICE_KEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('THIRD_PARTY_API_TOKEN', cfg.THIRD_PARTY_API_TOKEN ? '已配置（已隐藏）' : '未配置');
+      setSecretStatus('CALENDAR_TOKEN', cfg.CALENDAR_TOKEN ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('GOTIFY_APP_TOKEN', cfg.GOTIFY_APP_TOKEN ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('NTFY_TOKEN', cfg.NTFY_TOKEN ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('SERVERCHAN_SENDKEY', cfg.SERVERCHAN_SENDKEY ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('PUSHPLUS_TOKEN', cfg.PUSHPLUS_TOKEN ? '已配置（已隐藏）' : '未配置');
       setSecretStatus('WPUSH_APIKEY', cfg.WPUSH_APIKEY ? '已配置（已隐藏）' : '未配置');
+      updateCalendarPreview();
+      refreshChannelBadges();
     }
 
     function wireSecretInput(inputId, key) {
@@ -879,14 +929,14 @@
       input.addEventListener('input', () => {
         const value = input.value.trim();
         if (value.length > 0) {
-          // 用户输入了新值，视为将被更新
           CLEAR_SECRET_FIELDS.delete(key);
           setSecretStatus(key, '将更新（保存后生效）');
         } else {
-          // 空表示“不修改”（默认）
           const cfg = window.SECRET_CONFIGURED || {};
           setSecretStatus(key, cfg[key] ? '已配置（已隐藏）' : '未配置');
         }
+        if (key === 'CALENDAR_TOKEN') updateCalendarPreview();
+        refreshChannelBadges();
       });
     }
 
@@ -896,11 +946,71 @@
       if (!btn || !input) return;
       btn.addEventListener('click', () => {
         input.value = '';
+        if (key === 'CALENDAR_TOKEN') lastGeneratedCalendarToken = '';
         CLEAR_SECRET_FIELDS.add(key);
         setSecretStatus(key, '将清空（保存后生效）');
         markConfigDirty();
+        if (key === 'CALENDAR_TOKEN') updateCalendarPreview();
+        refreshChannelBadges();
         showToast('已标记清空：' + key + '（点击“保存配置”后生效）', 'warning', 4500);
       });
+    }
+
+    function setChannelExpanded(channelId, expanded) {
+      const card = document.querySelector(`.channel-card[data-channel="${channelId}"]`);
+      if (!card) return;
+      const body = card.querySelector('.channel-card-body');
+      const chev = card.querySelector('.channel-chevron');
+      if (body) body.classList.toggle('hidden', !expanded);
+      if (chev) {
+        chev.classList.toggle('fa-chevron-up', expanded);
+        chev.classList.toggle('fa-chevron-down', !expanded);
+      }
+    }
+
+    function refreshChannelBadges() {
+      const cfg = window.SECRET_CONFIGURED || {};
+      let enabledCount = 0;
+      ALL_CHANNELS_META.forEach(ch => {
+        const card = document.querySelector(`.channel-card[data-channel="${ch.id}"]`);
+        if (!card) return;
+        const cb = card.querySelector('input[name="enabledNotifiers"]');
+        const enabled = !!(cb && cb.checked);
+        if (enabled) enabledCount++;
+        card.classList.toggle('active', enabled);
+        card.classList.toggle('hidden-by-filter', showOnlyEnabledChannels && !enabled);
+
+        const badge = card.querySelector(`[data-badge="${ch.id}"]`);
+        const isConfigured = ch.id === 'ntfy'
+          ? Boolean(document.getElementById('ntfyTopic')?.value.trim())
+          : Boolean(cfg[ch.secret]);
+        if (badge) {
+          if (enabled && isConfigured) {
+            badge.className = 'channel-badge on';
+            badge.textContent = '已启用 · 已配置';
+          } else if (enabled) {
+            badge.className = 'channel-badge configured';
+            badge.textContent = '已启用 · 待填凭证';
+          } else if (isConfigured) {
+            badge.className = 'channel-badge configured';
+            badge.textContent = '已配置 · 未启用';
+          } else {
+            badge.className = 'channel-badge off';
+            badge.textContent = '未启用';
+          }
+        }
+      });
+      const countEl = document.getElementById('enabledChannelCount');
+      if (countEl) countEl.textContent = `已启用 ${enabledCount} / ${ALL_CHANNELS_META.length}`;
+    }
+
+    function toggleNotificationConfigs(enabledNotifiers, autoExpandEnabled = false) {
+      const set = new Set(Array.isArray(enabledNotifiers) ? enabledNotifiers : []);
+      ALL_CHANNELS_META.forEach(ch => {
+        const enabled = set.has(ch.id);
+        if (autoExpandEnabled) setChannelExpanded(ch.id, enabled);
+      });
+      refreshChannelBadges();
     }
 
     async function loadConfig() {
@@ -911,19 +1021,13 @@
 
         CLEAR_SECRET_FIELDS.clear();
 
-        // === 安全策略 ===
-        // 1) 所有 token/密钥类字段，后端不会下发真实值；这里只显示“已配置(隐藏)”状态。
-        // 2) 不填写 token/密钥字段并保存时，后端会保持原值不变。
-        // 3) 如需清空，请点对应的“清空”按钮（会在保存时生效）。
-
         document.getElementById('adminUsername').value = config.ADMIN_USERNAME || '';
         const _banner = document.getElementById('defaultPasswordBanner');
-        if (_banner) {
-          _banner.classList.toggle('hidden', config.IS_DEFAULT_PASSWORD !== true);
-        }
-        document.getElementById('themeModeSelect').value = config.THEME_MODE || 'system';  // 回显主题设置
+        if (_banner) _banner.classList.toggle('hidden', config.IS_DEFAULT_PASSWORD !== true);
+        document.getElementById('themeModeSelect').value = config.THEME_MODE || 'system';
+        const dispCur = document.getElementById('displayCurrency');
+        if (dispCur) dispCur.value = config.DISPLAY_CURRENCY || 'CNY';
 
-        // 非敏感字段正常回显
         document.getElementById('tgChatId').value = config.TG_CHAT_ID || '';
         const tgTopicEl = document.getElementById('tgTopicId');
         if (tgTopicEl) tgTopicEl.value = config.TG_TOPIC_ID || '';
@@ -945,7 +1049,6 @@
         if (document.getElementById('wpushChannel')) document.getElementById('wpushChannel').value = config.WPUSH_CHANNEL || '';
         if (document.getElementById('wpushTopicCode')) document.getElementById('wpushTopicCode').value = config.WPUSH_TOPIC_CODE || '';
 
-        // 敏感字段：清空输入框（不回显真实值）
         document.getElementById('tgBotToken').value = '';
         document.getElementById('notifyxApiKey').value = '';
         document.getElementById('webhookUrl').value = '';
@@ -954,6 +1057,7 @@
         document.getElementById('resendApiKey').value = '';
         document.getElementById('barkDeviceKey').value = '';
         document.getElementById('thirdPartyToken').value = '';
+        document.getElementById('calendarToken').value = '';
         document.getElementById('gotifyAppToken').value = '';
         if (document.getElementById('ntfyToken')) document.getElementById('ntfyToken').value = '';
         document.getElementById('serverchanSendKey').value = '';
@@ -969,6 +1073,7 @@
           RESEND_API_KEY: config.RESEND_API_KEY_CONFIGURED === true,
           BARK_DEVICE_KEY: config.BARK_DEVICE_KEY_CONFIGURED === true,
           THIRD_PARTY_API_TOKEN: config.THIRD_PARTY_API_TOKEN_CONFIGURED === true,
+          CALENDAR_TOKEN: config.CALENDAR_TOKEN_CONFIGURED === true,
           GOTIFY_APP_TOKEN: config.GOTIFY_APP_TOKEN_CONFIGURED === true,
           NTFY_TOKEN: config.NTFY_TOKEN_CONFIGURED === true,
           SERVERCHAN_SENDKEY: config.SERVERCHAN_SENDKEY_CONFIGURED === true,
@@ -976,38 +1081,31 @@
           WPUSH_APIKEY: config.WPUSH_APIKEY_CONFIGURED === true
         };
 
-        updateAllSecretStatus();
         document.getElementById('debugLogs').checked = config.DEBUG_LOGS === true;
         document.getElementById('paymentHistoryLimit').value = Number(config.PAYMENT_HISTORY_LIMIT) || 100;
         const notificationHoursInput = document.getElementById('notificationHours');
         if (notificationHoursInput) {
-          // 将通知小时数组格式化为逗号分隔的字符串，便于管理员查看与编辑
           const hours = Array.isArray(config.NOTIFICATION_HOURS) ? config.NOTIFICATION_HOURS : [];
           notificationHoursInput.value = hours.join(', ');
         }
 
-        // 加载农历显示设置
         document.getElementById('showLunarGlobal').checked = config.SHOW_LUNAR === true;
-
-        // 动态生成时区选项，并设置保存的值
         generateTimezoneOptions(config.TIMEZONE || 'Asia/Shanghai');
 
-        // 同步顶部时钟时区
         if (config.TIMEZONE) {
           globalTimezone = config.TIMEZONE;
           if (typeof updateClockNow === 'function') updateClockNow();
         }
 
-        // 处理多选通知渠道
         const enabledNotifiers = config.ENABLED_NOTIFIERS || ['notifyx'];
         document.querySelectorAll('input[name="enabledNotifiers"]').forEach(checkbox => {
           checkbox.checked = enabledNotifiers.includes(checkbox.value);
         });
 
-        toggleNotificationConfigs(enabledNotifiers);
+        updateAllSecretStatus();
+        toggleNotificationConfigs(enabledNotifiers, true);
         clearConfigDirty();
 
-        // 配置加载完成后再刷新「是否可发送」预览（避免空输入被当成全天）
         if (typeof window.__refreshNotificationHoursPreview === 'function') {
           window.__refreshNotificationHoursPreview();
         }
@@ -1015,20 +1113,15 @@
         if (error && error.message === 'AUTH_EXPIRED') return;
         console.error('加载配置失败:', error);
         showToast('加载配置失败，请刷新页面重试', 'error');
-        // 禁用表单防止误提交覆盖数据
         const form = document.getElementById('configForm');
         Array.from(form.elements).forEach(el => { el.disabled = true; });
       }
     }
-    
-    // 动态生成时区选项（保持与静态 HTML 一致：推荐分组在最前）
+
     function generateTimezoneOptions(selectedTimezone = 'Asia/Shanghai') {
       const timezoneSelect = document.getElementById('timezone');
       const fallbackTimezone = 'Asia/Shanghai';
-
-      const recommended = [
-        { value: 'Asia/Shanghai', name: '中国标准时间', offset: '+8' }
-      ];
+      const recommended = [{ value: 'Asia/Shanghai', name: '中国标准时间', offset: '+8' }];
       const others = [
         { value: 'Asia/Hong_Kong', name: '香港时间', offset: '+8' },
         { value: 'Asia/Taipei', name: '台北时间', offset: '+8' },
@@ -1049,13 +1142,10 @@
         { value: 'Pacific/Auckland', name: '奥克兰时间', offset: '+12' }
       ];
       const allTimezones = [...recommended, ...others];
-      
-      // 清空现有选项
       timezoneSelect.innerHTML = '';
 
-      // 推荐分组
       const recGroup = document.createElement('optgroup');
-      recGroup.label = '🇨🇳 推荐';
+      recGroup.label = '推荐';
       recommended.forEach(tz => {
         const o = document.createElement('option');
         o.value = tz.value;
@@ -1064,7 +1154,6 @@
       });
       timezoneSelect.appendChild(recGroup);
 
-      // 其它常用时区分组
       const otherGroup = document.createElement('optgroup');
       otherGroup.label = '其它常用时区';
       others.forEach(tz => {
@@ -1075,96 +1164,60 @@
       });
       timezoneSelect.appendChild(otherGroup);
 
-      const timezoneExists = allTimezones.some(tz => tz.value === selectedTimezone);
-      timezoneSelect.value = timezoneExists ? selectedTimezone : fallbackTimezone;
-
-      if (!timezoneExists) {
-        showToast('检测到未知时区配置，已回退为 Asia/Shanghai，请重新确认后保存', 'warning', 4500);
-      }
+      const exists = allTimezones.some(tz => tz.value === selectedTimezone);
+      timezoneSelect.value = exists ? selectedTimezone : fallbackTimezone;
+      if (!exists) showToast('检测到未知时区配置，已回退为 Asia/Shanghai', 'warning', 4500);
     }
-    
-    function toggleNotificationConfigs(enabledNotifiers) {
-      const telegramConfig = document.getElementById('telegramConfig');
-      const ntfyConfig = document.getElementById('ntfyConfig');
-      const notifyxConfig = document.getElementById('notifyxConfig');
-      const webhookConfig = document.getElementById('webhookConfig');
-      const wechatbotConfig = document.getElementById('wechatbotConfig');
-      const emailConfig = document.getElementById('emailConfig');
-      const barkConfig = document.getElementById('barkConfig');
-      const gotifyConfig = document.getElementById('gotifyConfig');
-      const serverchanConfig = document.getElementById('serverchanConfig');
-      const pushplusConfig = document.getElementById('pushplusConfig');
-      const wpushConfig = document.getElementById('wpushConfig');
 
-      // 重置所有配置区域
-      [telegramConfig, notifyxConfig, webhookConfig, wechatbotConfig, emailConfig, barkConfig, gotifyConfig, serverchanConfig, pushplusConfig, ntfyConfig, wpushConfig].forEach(config => {
-        config.classList.remove('active', 'inactive');
-        config.classList.add('inactive');
+    // 手风琴行头点击与勾选联动
+    document.querySelectorAll('.channel-card-header').forEach(header => {
+      header.addEventListener('click', (e) => {
+        if (e.target.closest('input[type="checkbox"]') || e.target.closest('.channel-ext-link')) return;
+        const chId = header.dataset.toggleChannel;
+        const card = header.closest('.channel-card');
+        const body = card && card.querySelector('.channel-card-body');
+        if (!body) return;
+        setChannelExpanded(chId, body.classList.contains('hidden'));
       });
-
-      // 激活选中的配置区域
-      enabledNotifiers.forEach(type => {
-        if (type === 'telegram') {
-          telegramConfig.classList.remove('inactive');
-          telegramConfig.classList.add('active');
-        } else if (type === 'notifyx') {
-          notifyxConfig.classList.remove('inactive');
-          notifyxConfig.classList.add('active');
-        } else if (type === 'webhook') {
-          webhookConfig.classList.remove('inactive');
-          webhookConfig.classList.add('active');
-        } else if (type === 'wechatbot') {
-          wechatbotConfig.classList.remove('inactive');
-          wechatbotConfig.classList.add('active');
-        } else if (type === 'email') {
-          emailConfig.classList.remove('inactive');
-          emailConfig.classList.add('active');
-        } else if (type === 'bark') {
-          barkConfig.classList.remove('inactive');
-          barkConfig.classList.add('active');
-        } else if (type === 'gotify') {
-          gotifyConfig.classList.remove('inactive');
-          gotifyConfig.classList.add('active');
-        } else if (type === 'ntfy' && ntfyConfig) {
-          ntfyConfig.classList.remove('inactive');
-          ntfyConfig.classList.add('active');
-        } else if (type === 'serverchan') {
-          serverchanConfig.classList.remove('inactive');
-          serverchanConfig.classList.add('active');
-        } else if (type === 'pushplus') {
-          pushplusConfig.classList.remove('inactive');
-          pushplusConfig.classList.add('active');
-        } else if (type === 'wpush' && wpushConfig) {
-          wpushConfig.classList.remove('inactive');
-          wpushConfig.classList.add('active');
-        }
-      });
-    }
+    });
 
     document.querySelectorAll('input[name="enabledNotifiers"]').forEach(checkbox => {
       checkbox.addEventListener('change', () => {
-        const enabledNotifiers = Array.from(document.querySelectorAll('input[name="enabledNotifiers"]:checked'))
-          .map(cb => cb.value);
-        toggleNotificationConfigs(enabledNotifiers);
+        const chId = checkbox.value;
+        setChannelExpanded(chId, checkbox.checked);
+        refreshChannelBadges();
       });
     });
-    
+
+    document.getElementById('channelFilterAll').addEventListener('click', () => {
+      showOnlyEnabledChannels = false;
+      document.getElementById('channelFilterAll').classList.add('active');
+      document.getElementById('channelFilterEnabled').classList.remove('active');
+      refreshChannelBadges();
+    });
+    document.getElementById('channelFilterEnabled').addEventListener('click', () => {
+      showOnlyEnabledChannels = true;
+      document.getElementById('channelFilterEnabled').classList.add('active');
+      document.getElementById('channelFilterAll').classList.remove('active');
+      refreshChannelBadges();
+    });
+
     document.getElementById('configForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-
       const enabledNotifiers = Array.from(document.querySelectorAll('input[name="enabledNotifiers"]:checked'))
         .map(cb => cb.value);
 
       if (enabledNotifiers.length === 0) {
+        activateTab('channels');
         showToast('请至少选择一种通知方式', 'warning');
         return;
       }
 
       const config = {
         ADMIN_USERNAME: document.getElementById('adminUsername').value.trim(),
-        THEME_MODE: document.getElementById('themeModeSelect').value,      // 保存主题设置
+        THEME_MODE: document.getElementById('themeModeSelect').value,
+        DISPLAY_CURRENCY: document.getElementById('displayCurrency').value || 'CNY',
 
-        // token/密钥类字段：默认留空=不修改；要清空则走 CLEAR_SECRET_FIELDS
         TG_BOT_TOKEN: document.getElementById('tgBotToken').value.trim(),
         NOTIFYX_API_KEY: document.getElementById('notifyxApiKey').value.trim(),
         WEBHOOK_URL: document.getElementById('webhookUrl').value.trim(),
@@ -1173,12 +1226,12 @@
         RESEND_API_KEY: document.getElementById('resendApiKey').value.trim(),
         BARK_DEVICE_KEY: document.getElementById('barkDeviceKey').value.trim(),
         THIRD_PARTY_API_TOKEN: document.getElementById('thirdPartyToken').value.trim(),
+        CALENDAR_TOKEN: document.getElementById('calendarToken').value.trim(),
         GOTIFY_APP_TOKEN: document.getElementById('gotifyAppToken').value.trim(),
         SERVERCHAN_SENDKEY: document.getElementById('serverchanSendKey').value.trim(),
         PUSHPLUS_TOKEN: document.getElementById('pushplusToken').value.trim(),
         WPUSH_APIKEY: (document.getElementById('wpushApikey') && document.getElementById('wpushApikey').value.trim()) || '',
 
-        // 非敏感字段正常提交
         TG_CHAT_ID: document.getElementById('tgChatId').value.trim(),
         TG_TOPIC_ID: (document.getElementById('tgTopicId') && document.getElementById('tgTopicId').value.trim()) || '',
         WEBHOOK_METHOD: document.getElementById('webhookMethod').value,
@@ -1202,38 +1255,24 @@
         WPUSH_TOPIC_CODE: (document.getElementById('wpushTopicCode') && document.getElementById('wpushTopicCode').value.trim()) || '',
         ENABLED_NOTIFIERS: enabledNotifiers,
         TIMEZONE: document.getElementById('timezone').value.trim(),
-
-        // 标记“清空哪些密钥字段”
         CLEAR_SECRET_FIELDS: Array.from(CLEAR_SECRET_FIELDS),
-
         DEBUG_LOGS: document.getElementById('debugLogs').checked === true,
         PAYMENT_HISTORY_LIMIT: (() => {
           const raw = Number(document.getElementById('paymentHistoryLimit').value);
           if (!Number.isFinite(raw)) return 100;
           return Math.min(1000, Math.max(10, Math.floor(raw)));
         })(),
-        // 前端先行整理通知小时列表，后端仍会再次校验
         NOTIFICATION_HOURS: (() => {
           const raw = document.getElementById('notificationHours').value.trim();
-          if (!raw) {
-            return [];
-          }
-          return raw
-            .split(/[,，\s]+/)
-            .map(item => item.trim())
-            .filter(item => item.length > 0);
+          if (!raw) return [];
+          return raw.split(/[,，\s]+/).map(item => item.trim()).filter(Boolean);
         })()
       };
 
       const passwordField = document.getElementById('adminPassword');
-      if (passwordField.value.trim()) {
-        config.ADMIN_PASSWORD = passwordField.value.trim();
-      }
+      if (passwordField.value.trim()) config.ADMIN_PASSWORD = passwordField.value.trim();
 
-      const submitButton = e.target.querySelector('button[type="submit"]');
-      const originalContent = submitButton.innerHTML;
-      submitButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>保存中...';
-      submitButton.disabled = true;
+      const pendingCalendarToken = config.CALENDAR_TOKEN;
 
       try {
         const response = await apiFetch('/api/config', {
@@ -1241,21 +1280,19 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(config)
         });
-
         const result = await response.json().catch(() => ({}));
-
         if (response.ok && result.success) {
-          showToast('配置保存成功', 'success');
-          if (window.updateAppTheme) {    // 保存成功后立即应用主题，无需刷新
-            window.updateAppTheme(config.THEME_MODE);
+          if (pendingCalendarToken) {
+            lastGeneratedCalendarToken = pendingCalendarToken;
+          } else if (CLEAR_SECRET_FIELDS.has('CALENDAR_TOKEN')) {
+            lastGeneratedCalendarToken = '';
           }
+          showToast('配置保存成功', 'success');
+          if (window.updateAppTheme) window.updateAppTheme(config.THEME_MODE);
           passwordField.value = '';
           CLEAR_SECRET_FIELDS.clear();
           clearConfigDirty();
-          try {
-            localStorage.setItem('timezoneUpdated', Date.now().toString());
-          } catch (_) { /* ignore */ }
-          // 重新加载配置：清空明文敏感输入框、刷新「已配置/未配置」徽章与默认密码警告条
+          try { localStorage.setItem('timezoneUpdated', Date.now().toString()); } catch (_) {}
           await loadConfig();
         } else {
           showToast('配置保存失败: ' + (result.message || ('HTTP ' + response.status)), 'error');
@@ -1264,12 +1301,9 @@
         if (error && error.message === 'AUTH_EXPIRED') return;
         console.error('保存配置失败:', error);
         showToast('保存配置失败，请稍后再试', 'error');
-      } finally {
-        submitButton.innerHTML = originalContent;
-        submitButton.disabled = false;
       }
     });
-    
+
     async function testNotification(type) {
       const buttonId = type === 'telegram' ? 'testTelegramBtn' :
                       type === 'notifyx' ? 'testNotifyXBtn' :
@@ -1282,10 +1316,7 @@
                       type === 'ntfy' ? 'testNtfyBtn' :
                       type === 'wpush' ? 'testWpushBtn' : 'testWebhookBtn';
       const button = document.getElementById(buttonId);
-      if (!button) {
-        showToast('测试按钮不存在，请刷新页面后重试', 'error');
-        return;
-      }
+      if (!button) return;
       const originalContent = button.innerHTML;
       const serviceName = type === 'telegram' ? 'Telegram' :
                           type === 'notifyx' ? 'NotifyX' :
@@ -1298,11 +1329,10 @@
                           type === 'ntfy' ? 'ntfy' :
                           type === 'wpush' ? 'WPUSH' : 'Webhook 通知';
 
-      button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>测试中...';
+      button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>测试中...';
       button.disabled = true;
 
       const config = {};
-      // 方案 B：敏感字段不回显。测试通知时如果用户没填，就按“使用服务器已保存的配置”处理。
       if (type === 'telegram') {
         config.TG_CHAT_ID = document.getElementById('tgChatId').value.trim();
         const topicEl = document.getElementById('tgTopicId');
@@ -1340,7 +1370,6 @@
         config.GOTIFY_SERVER_URL = document.getElementById('gotifyServerUrl').value.trim();
         const token = document.getElementById('gotifyAppToken').value.trim();
         if (token) config.GOTIFY_APP_TOKEN = token;
-
         if (!config.GOTIFY_SERVER_URL) {
           showToast('请先填写 Gotify Server URL', 'warning');
           button.innerHTML = originalContent;
@@ -1379,287 +1408,130 @@
         const response = await apiFetch('/api/test-notification', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: type, ...config })
+          body: JSON.stringify({ type, ...config })
         });
-
-        let result = null;
-        try {
-          result = await response.json();
-        } catch (_) {
-          result = { success: false, message: '服务返回了无法解析的响应' };
-        }
-
+        const result = await response.json().catch(() => ({ success: false, message: '服务返回了无法解析的响应' }));
         if (response.ok && result.success) {
           showToast(serviceName + ' 通知测试成功！', 'success');
         } else {
-          const message = (result && result.message) ? result.message : ('HTTP ' + response.status);
-          showToast(serviceName + ' 通知测试失败: ' + message, 'error', 4500);
+          showToast(serviceName + ' 通知测试失败: ' + (result.message || ('HTTP ' + response.status)), 'error', 4500);
         }
       } catch (error) {
-        console.error('测试通知失败:', error);
+        if (error && error.message === 'AUTH_EXPIRED') return;
         showToast(serviceName + ' 测试失败，请检查网络后重试', 'error');
       } finally {
         button.innerHTML = originalContent;
         button.disabled = false;
       }
     }
-    
-    document.getElementById('testTelegramBtn').addEventListener('click', () => {
-      testNotification('telegram');
-    });
-    
-    document.getElementById('testNotifyXBtn').addEventListener('click', () => {
-      testNotification('notifyx');
-    });
 
-    document.getElementById('testWebhookBtn').addEventListener('click', () => {
-      testNotification('webhook');
-    });
-
-    document.getElementById('testWechatBotBtn').addEventListener('click', () => {
-      testNotification('wechatbot');
-    });
-
-    document.getElementById('testEmailBtn').addEventListener('click', () => {
-      testNotification('email');
-    });
-
-    document.getElementById('testBarkBtn').addEventListener('click', () => {
-      testNotification('bark');
-    });
-
-    document.getElementById('testGotifyBtn').addEventListener('click', () => {
-      testNotification('gotify');
-    });
-
-    document.getElementById('testServerchanBtn').addEventListener('click', () => {
-      testNotification('serverchan');
-    });
-
-    document.getElementById('testPushplusBtn').addEventListener('click', () => {
-      testNotification('pushplus');
-    });
-
-    const testNtfyBtn = document.getElementById('testNtfyBtn');
-    if (testNtfyBtn) {
-      testNtfyBtn.addEventListener('click', () => {
-        testNotification('ntfy');
-      });
+    function generateRandomToken(length = 32) {
+      const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      const buffer = new Uint8Array(length);
+      window.crypto.getRandomValues(buffer);
+      return Array.from(buffer).map(v => charset[v % charset.length]).join('');
     }
 
-    const testWpushBtn = document.getElementById('testWpushBtn');
-    if (testWpushBtn) {
-      testWpushBtn.addEventListener('click', () => {
-        testNotification('wpush');
-      });
-    }
+    document.getElementById('testTelegramBtn').addEventListener('click', () => testNotification('telegram'));
+    document.getElementById('testNotifyXBtn').addEventListener('click', () => testNotification('notifyx'));
+    document.getElementById('testWebhookBtn').addEventListener('click', () => testNotification('webhook'));
+    document.getElementById('testWechatBotBtn').addEventListener('click', () => testNotification('wechatbot'));
+    document.getElementById('testEmailBtn').addEventListener('click', () => testNotification('email'));
+    document.getElementById('testBarkBtn').addEventListener('click', () => testNotification('bark'));
+    document.getElementById('testGotifyBtn').addEventListener('click', () => testNotification('gotify'));
+    document.getElementById('testServerchanBtn').addEventListener('click', () => testNotification('serverchan'));
+    document.getElementById('testPushplusBtn').addEventListener('click', () => testNotification('pushplus'));
+    document.getElementById('testNtfyBtn').addEventListener('click', () => testNotification('ntfy'));
+    document.getElementById('testWpushBtn').addEventListener('click', () => testNotification('wpush'));
 
     document.getElementById('generateThirdPartyToken').addEventListener('click', () => {
+      const input = document.getElementById('thirdPartyToken');
+      input.value = generateRandomToken(32);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      markConfigDirty();
+      showToast('已生成新的第三方 API 令牌，请保存配置后生效', 'info');
+    });
+
+    document.getElementById('generateCalendarToken').addEventListener('click', () => {
+      const token = generateRandomToken(32);
+      lastGeneratedCalendarToken = token;
+      const input = document.getElementById('calendarToken');
+      input.value = token;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      markConfigDirty();
+      showToast('已生成新的日历订阅令牌，请保存配置后生效', 'info');
+    });
+
+    document.getElementById('copyCalendarFeedBtn').addEventListener('click', async () => {
+      const typed = document.getElementById('calendarToken').value.trim();
+      const token = typed || lastGeneratedCalendarToken;
+      if (!token) {
+        showToast('请先生成新令牌（已保存的令牌出于安全默认不回显）', 'warning');
+        return;
+      }
+      const url = `${window.location.origin}/api/calendar/${token}.ics`;
       try {
-        // 生成 32 位随机令牌，避免出现特殊字符，方便写入 URL
-        const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-        const buffer = new Uint8Array(32);
-        window.crypto.getRandomValues(buffer);
-        const token = Array.from(buffer).map(v => charset[v % charset.length]).join('');
-        const input = document.getElementById('thirdPartyToken');
-        input.value = token;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        showToast('已生成新的第三方 API 令牌，请保存配置后生效', 'info');
-      } catch (error) {
-        console.error('生成令牌失败:', error);
-        showToast('生成令牌失败，请手动输入', 'error');
+        await navigator.clipboard.writeText(url);
+        showToast('已复制 iCal 订阅地址', 'success');
+      } catch {
+        showToast('复制失败，请手动复制上方预览地址', 'warning');
       }
     });
 
-    window.addEventListener('load', () => {
-      // 绑定敏感字段输入/清空按钮
-      wireSecretInput('tgBotToken', 'TG_BOT_TOKEN');
-      wireSecretInput('notifyxApiKey', 'NOTIFYX_API_KEY');
-      wireSecretInput('webhookUrl', 'WEBHOOK_URL');
-      wireSecretInput('webhookHeaders', 'WEBHOOK_HEADERS');
-      wireSecretInput('wechatbotWebhook', 'WECHATBOT_WEBHOOK');
-      wireSecretInput('resendApiKey', 'RESEND_API_KEY');
-      wireSecretInput('barkDeviceKey', 'BARK_DEVICE_KEY');
-      wireSecretInput('thirdPartyToken', 'THIRD_PARTY_API_TOKEN');
-      wireSecretInput('gotifyAppToken', 'GOTIFY_APP_TOKEN');
-      if (document.getElementById('ntfyToken')) wireSecretInput('ntfyToken', 'NTFY_TOKEN');
-      wireSecretInput('serverchanSendKey', 'SERVERCHAN_SENDKEY');
-      wireSecretInput('pushplusToken', 'PUSHPLUS_TOKEN');
-      if (document.getElementById('wpushApikey')) wireSecretInput('wpushApikey', 'WPUSH_APIKEY');
-
-      wireClearSecretButton('clearTgBotToken', 'tgBotToken', 'TG_BOT_TOKEN');
-      wireClearSecretButton('clearNotifyxApiKey', 'notifyxApiKey', 'NOTIFYX_API_KEY');
-      wireClearSecretButton('clearWebhookUrl', 'webhookUrl', 'WEBHOOK_URL');
-      wireClearSecretButton('clearWebhookHeaders', 'webhookHeaders', 'WEBHOOK_HEADERS');
-      wireClearSecretButton('clearWechatbotWebhook', 'wechatbotWebhook', 'WECHATBOT_WEBHOOK');
-      wireClearSecretButton('clearResendApiKey', 'resendApiKey', 'RESEND_API_KEY');
-      wireClearSecretButton('clearBarkDeviceKey', 'barkDeviceKey', 'BARK_DEVICE_KEY');
-      wireClearSecretButton('clearThirdPartyToken', 'thirdPartyToken', 'THIRD_PARTY_API_TOKEN');
-      wireClearSecretButton('clearGotifyAppToken', 'gotifyAppToken', 'GOTIFY_APP_TOKEN');
-      if (document.getElementById('clearNtfyToken')) wireClearSecretButton('clearNtfyToken', 'ntfyToken', 'NTFY_TOKEN');
-      wireClearSecretButton('clearServerchanSendKey', 'serverchanSendKey', 'SERVERCHAN_SENDKEY');
-      wireClearSecretButton('clearPushplusToken', 'pushplusToken', 'PUSHPLUS_TOKEN');
-      if (document.getElementById('clearWpushApikey')) wireClearSecretButton('clearWpushApikey', 'wpushApikey', 'WPUSH_APIKEY');
-
-      loadConfig();
-
-      // 表单变更检测：显示悬浮保存栏 + beforeunload 提示
-      const form = document.getElementById('configForm');
-      form.addEventListener('input', markConfigDirty);
-      form.addEventListener('change', markConfigDirty);
-
-      window.addEventListener('beforeunload', (e) => {
-        if (configDirty) { e.preventDefault(); e.returnValue = ''; }
-      });
-    });
-    
-    // 前端展示时区（加载配置后同步为系统配置时区，无需每 30 秒轮询 /api/config）
-    let globalTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    let systemTimeTimer = null;
-
-    function formatClockTimezoneDisplay(tz) {
-      try {
-        const now = new Date();
-        const dtf = new Intl.DateTimeFormat('en-US', {
-          timeZone: tz,
-          hour12: false,
-          year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: '2-digit', minute: '2-digit', second: '2-digit'
-        });
-        const parts = dtf.formatToParts(now);
-        const get = type => Number(parts.find(x => x.type === type).value);
-        const target = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-        const offset = Math.round((target - now.getTime()) / (1000 * 60 * 60));
-        const timezoneNames = {
-          'UTC': '世界标准时间',
-          'Asia/Shanghai': '中国标准时间',
-          'Asia/Hong_Kong': '香港时间',
-          'Asia/Taipei': '台北时间',
-          'Asia/Singapore': '新加坡时间',
-          'Asia/Tokyo': '日本时间',
-          'Asia/Seoul': '韩国时间',
-          'America/New_York': '美国东部时间',
-          'America/Los_Angeles': '美国太平洋时间',
-          'America/Chicago': '美国中部时间',
-          'America/Denver': '美国山地时间',
-          'Europe/London': '英国时间',
-          'Europe/Paris': '巴黎时间',
-          'Europe/Berlin': '柏林时间',
-          'Europe/Moscow': '莫斯科时间',
-          'Australia/Sydney': '悉尼时间',
-          'Australia/Melbourne': '墨尔本时间',
-          'Pacific/Auckland': '奥克兰时间'
-        };
-        const offsetStr = offset >= 0 ? '+' + offset : offset;
-        const timezoneName = timezoneNames[tz] || tz;
-        return timezoneName + ' (UTC' + offsetStr + ')';
-      } catch {
-        return tz;
-      }
-    }
-
-    function updateClockNow() {
-      try {
-        const now = new Date();
-        const timeStr = now.toLocaleString('zh-CN', {
-          timeZone: globalTimezone,
-          year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: '2-digit', minute: '2-digit', second: '2-digit'
-        });
-        const tzStr = formatClockTimezoneDisplay(globalTimezone);
-        const el = document.getElementById('systemTimeDisplay');
-        if (el) el.textContent = timeStr + '  ' + tzStr;
-        const mobileEl = document.getElementById('mobileTimeDisplay');
-        if (mobileEl) mobileEl.textContent = timeStr + ' ' + tzStr;
-      } catch {
-        const el = document.getElementById('systemTimeDisplay');
-        if (el) el.textContent = new Date().toLocaleString();
-      }
-    }
-
-    function showSystemTime() {
-      updateClockNow();
-      if (systemTimeTimer) clearInterval(systemTimeTimer);
-      systemTimeTimer = setInterval(updateClockNow, 1000);
-    }
-    showSystemTime();
-    // --- 新增：移动端菜单控制脚本 ---
-    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-    const mobileMenu = document.getElementById('mobile-menu');
-    
-    if (mobileMenuBtn && mobileMenu) {
-      const syncMobileMenuState = () => {
-        const icon = mobileMenuBtn.querySelector('i');
-        const isHidden = mobileMenu.classList.contains('hidden');
-        mobileMenuBtn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
-        if (icon) {
-          icon.classList.toggle('fa-bars', isHidden);
-          icon.classList.toggle('fa-times', !isHidden);
-        }
-      };
-
-      mobileMenuBtn.addEventListener('click', () => {
-        mobileMenu.classList.toggle('hidden');
-        syncMobileMenuState();
-      });
-      
-      mobileMenu.querySelectorAll('a').forEach(link => {
-        link.addEventListener('click', () => {
-          mobileMenu.classList.add('hidden');
-          syncMobileMenuState();
-        });
-      });
-
-      document.addEventListener('click', (event) => {
-        if (mobileMenu.classList.contains('hidden')) return;
-        if (!mobileMenu.contains(event.target) && !mobileMenuBtn.contains(event.target)) {
-          mobileMenu.classList.add('hidden');
-          syncMobileMenuState();
-        }
-      });
-
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !mobileMenu.classList.contains('hidden')) {
-          mobileMenu.classList.add('hidden');
-          syncMobileMenuState();
-        }
-      });
-
-      syncMobileMenuState();
-    }
-
-    // ───────────────────────────────────────────────────────
-    // 通知小时实时预览（与调度器同一套规则）
-    // 注意：必须在 loadConfig 写入输入框之后再刷新，否则会误显示「空=全天」
-    // ───────────────────────────────────────────────────────
+    // 24 小时可视化点选与实时预览
     (function () {
+      const grid = document.getElementById('hourPickerGrid');
       const tzSelect = document.getElementById('timezone');
       const hoursInput = document.getElementById('notificationHours');
       const labelInline = document.getElementById('tzLabelInline');
       const preview = document.getElementById('tzWindowPreview');
-      if (!tzSelect || !hoursInput || !preview || !labelInline) return;
+      if (!grid || !tzSelect || !hoursInput || !preview || !labelInline) return;
+
+      for (let h = 0; h < 24; h++) {
+        const hh = String(h).padStart(2, '0');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hour-cell';
+        btn.dataset.hour = hh;
+        btn.textContent = hh + ':00';
+        btn.addEventListener('click', () => {
+          const parsed = parseHours(hoursInput.value);
+          const clean = parsed.valid.filter(x => x !== '*');
+          const set = new Set(clean);
+          if (set.has(hh)) set.delete(hh);
+          else set.add(hh);
+          hoursInput.value = Array.from(set).sort().join(', ');
+          markConfigDirty();
+          update();
+        });
+        grid.appendChild(btn);
+      }
+
+      document.getElementById('hourPresetAll').addEventListener('click', () => {
+        hoursInput.value = '';
+        markConfigDirty();
+        update();
+      });
+      document.getElementById('hourPreset8').addEventListener('click', () => {
+        hoursInput.value = '08';
+        markConfigDirty();
+        update();
+      });
+      document.getElementById('hourPreset8And20').addEventListener('click', () => {
+        hoursInput.value = '08, 20';
+        markConfigDirty();
+        update();
+      });
 
       const TZ_LABELS = {
-        'Asia/Shanghai': '北京时间',
-        'Asia/Hong_Kong': '香港时间',
-        'Asia/Taipei': '台北时间',
-        'Asia/Tokyo': '东京时间',
-        'Asia/Singapore': '新加坡时间',
-        'UTC': '世界协调时(UTC)',
-        'America/New_York': '纽约时间',
-        'America/Los_Angeles': '洛杉矶时间',
-        'Europe/London': '伦敦时间'
+        'Asia/Shanghai': '北京时间', 'Asia/Hong_Kong': '香港时间', 'Asia/Taipei': '台北时间',
+        'Asia/Tokyo': '东京时间', 'Asia/Singapore': '新加坡时间', 'UTC': '世界协调时(UTC)',
+        'America/New_York': '纽约时间', 'America/Los_Angeles': '洛杉矶时间', 'Europe/London': '伦敦时间'
       };
-
-      function friendlyTz(tz) {
-        return TZ_LABELS[tz] || tz;
-      }
 
       function currentTzHour(tz) {
         try {
-          const fmt = new Intl.DateTimeFormat('en-US', {
-            timeZone: tz, hour12: false, hour: '2-digit', minute: '2-digit'
-          });
+          const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, hour: '2-digit', minute: '2-digit' });
           const parts = fmt.formatToParts(new Date());
           let h = parts.find(p => p.type === 'hour')?.value || '00';
           const m = parts.find(p => p.type === 'minute')?.value || '00';
@@ -1693,7 +1565,7 @@
 
       function update() {
         const tz = tzSelect.value || 'UTC';
-        const tzName = friendlyTz(tz);
+        const tzName = TZ_LABELS[tz] || tz;
         labelInline.textContent = '（按' + tzName + '）';
         const { hh, mm } = currentTzHour(tz);
         const { valid: hours, invalid } = parseHours(hoursInput.value);
@@ -1702,39 +1574,60 @@
         const safeHoursText = escapeHtml(hours.join('、'));
         const safeTzName = escapeHtml(tzName);
 
+        grid.querySelectorAll('.hour-cell').forEach(btn => {
+          btn.classList.toggle('selected', !allowAll && hours.includes(btn.dataset.hour));
+        });
+
         let statusHtml;
         if (allowAll) {
-          statusHtml = '<span class="text-green-700 font-medium">✓ 当前会允许发送</span>'
-            + '<div class="text-xs text-gray-600 mt-1">未限制小时（留空或 *）= 每个整点检查时都可以发。</div>';
+          statusHtml = '<span class="text-green-700 font-medium">✓ 当前全天允许发送</span><div class="text-gray-500 mt-1">未限制整点，每小时检查均可发送（日级规则同日仍仅发一次）。</div>';
         } else if (inWindow) {
-          statusHtml = '<span class="text-green-700 font-medium">✓ 当前整点在允许列表内，会发送</span>'
-            + '<div class="text-xs text-gray-600 mt-1">允许的小时：<b>' + safeHoursText + '</b>；现在是 <b>' + escapeHtml(hh) + ':' + escapeHtml(mm) + '</b>（' + safeTzName + '）。</div>';
+          statusHtml = '<span class="text-green-700 font-medium">✓ 当前整点在允许窗口内</span><div class="text-gray-500 mt-1">已选：<b>' + safeHoursText + '</b>；现在是 <b>' + escapeHtml(hh) + ':' + escapeHtml(mm) + '</b>（' + safeTzName + '）。</div>';
         } else {
-          statusHtml = '<span class="text-yellow-700 font-medium">✗ 当前不会发送</span>'
-            + '<div class="text-xs text-gray-600 mt-1">你只允许在 <b>' + safeHoursText + '</b> 点发送；现在是 <b>' + escapeHtml(hh) + ':' + escapeHtml(mm) + '</b>（' + safeTzName + '）。'
-            + '定时任务仍会每小时跑一次，但不推送，任务历史会记「不在允许发送的小时」——这是正常跳过。</div>';
+          statusHtml = '<span class="text-yellow-700 font-medium">✗ 当前不在允许发送窗口</span><div class="text-gray-500 mt-1">已选：<b>' + safeHoursText + '</b> 点；现在是 <b>' + escapeHtml(hh) + ':' + escapeHtml(mm) + '</b>（' + safeTzName + '）。保存后调度器按此判断。</div>';
         }
-
         const invalidHtml = invalid.length > 0
-          ? '<div class="text-xs text-red-600 mt-1">提示：无效输入 <code>' + escapeHtml(invalid.join('、')) + '</code> 将在保存时被忽略。</div>'
+          ? '<div class="text-red-600 mt-1">提示：无效输入 <code>' + escapeHtml(invalid.join('、')) + '</code> 保存时将被忽略。</div>'
           : '';
-
-        preview.innerHTML =
-          '<div class="text-gray-800">' + statusHtml + invalidHtml + '</div>'
-          + '<div class="text-xs text-gray-500 mt-2">时区代码：' + escapeHtml(tz) + ' · 预览仅反映输入框内容，保存后调度器才用服务器上的值。</div>';
+        preview.innerHTML = statusHtml + invalidHtml;
       }
 
       window.__refreshNotificationHoursPreview = update;
-
       tzSelect.addEventListener('change', update);
       hoursInput.addEventListener('input', update);
       hoursInput.addEventListener('change', update);
       setInterval(update, 30000);
     })();
 
-    // ───────────────────────────────────────────────────────
-    // 备份导出 / 导入恢复
-    // ───────────────────────────────────────────────────────
+    // 时钟
+    let globalTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    let systemTimeTimer = null;
+    function formatClockTimezoneDisplay(tz) {
+      try {
+        const now = new Date();
+        const dtf = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const parts = dtf.formatToParts(now);
+        const get = type => Number(parts.find(x => x.type === type).value);
+        const target = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+        const offset = Math.round((target - now.getTime()) / 3600000);
+        return `${tz} (UTC${offset >= 0 ? '+' + offset : offset})`;
+      } catch { return tz; }
+    }
+    function updateClockNow() {
+      try {
+        const now = new Date();
+        const timeStr = now.toLocaleString('zh-CN', { timeZone: globalTimezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const tzStr = formatClockTimezoneDisplay(globalTimezone);
+        const el = document.getElementById('systemTimeDisplay');
+        if (el) el.textContent = timeStr + '  ' + tzStr;
+        const mob = document.getElementById('mobileTimeDisplay');
+        if (mob) mob.textContent = timeStr + ' ' + tzStr;
+      } catch {}
+    }
+    updateClockNow();
+    systemTimeTimer = setInterval(updateClockNow, 1000);
+
+    // 备份导出 / 恢复
     (function () {
       const exportBtn = document.getElementById('exportBackupBtn');
       const importBtn = document.getElementById('importBackupBtn');
@@ -1742,15 +1635,12 @@
 
       exportBtn.addEventListener('click', async () => {
         const includeSecrets = document.getElementById('exportIncludeSecrets').checked;
-        if (includeSecrets && !confirm('将导出包含 Token / 密钥的完整备份，请确认文件会安全保存。继续？')) {
-          return;
-        }
+        if (includeSecrets && !confirm('将导出包含 Token / 密钥的完整备份，请确认文件会安全保存。继续？')) return;
         const original = exportBtn.innerHTML;
         exportBtn.disabled = true;
-        exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>导出中...';
+        exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>导出中...';
         try {
-          const url = '/api/backup?includeSecrets=' + (includeSecrets ? '1' : '0');
-          const res = await apiFetch(url);
+          const res = await apiFetch('/api/backup?includeSecrets=' + (includeSecrets ? '1' : '0'));
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.message || ('HTTP ' + res.status));
@@ -1767,7 +1657,6 @@
           showToast('备份已下载', 'success');
         } catch (e) {
           if (e && e.message === 'AUTH_EXPIRED') return;
-          console.error(e);
           showToast('导出失败: ' + (e.message || e), 'error');
         } finally {
           exportBtn.disabled = false;
@@ -1778,62 +1667,33 @@
       importBtn.addEventListener('click', async () => {
         const fileInput = document.getElementById('importBackupFile');
         const file = fileInput && fileInput.files && fileInput.files[0];
-        if (!file) {
-          showToast('请先选择备份 JSON 文件', 'warning');
-          return;
-        }
+        if (!file) { showToast('请先选择备份 JSON 文件', 'warning'); return; }
         const modeEl = document.querySelector('input[name="importMode"]:checked');
         const mode = modeEl ? modeEl.value : 'merge';
         const includeSecrets = document.getElementById('importIncludeSecrets').checked;
-
-        if (mode === 'replace' && !confirm('覆盖模式会删除当前全部订阅后再导入，且不可撤销。确定继续？')) {
-          return;
-        }
-        if (!confirm('确认从备份恢复？建议先导出一份当前数据作为回滚。')) {
-          return;
-        }
-
+        if (mode === 'replace' && !confirm('覆盖模式会删除当前全部订阅后再导入，且不可撤销。确定继续？')) return;
+        if (!confirm('确认从备份恢复？建议先导出一份当前数据作为回滚。')) return;
         const original = importBtn.innerHTML;
         importBtn.disabled = true;
-        importBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>恢复中...';
+        importBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>恢复中...';
         try {
-          const text = await file.text();
           let backup;
-          try {
-            backup = JSON.parse(text);
-          } catch {
-            throw new Error('文件不是合法 JSON');
-          }
+          try { backup = JSON.parse(await file.text()); } catch { throw new Error('文件不是合法 JSON'); }
           const res = await apiFetch('/api/restore', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ backup, mode, includeSecrets })
           });
           const result = await res.json().catch(() => ({}));
-          if (!res.ok || !result.success) {
-            throw new Error(result.message || ('HTTP ' + res.status));
-          }
+          if (!res.ok || !result.success) throw new Error(result.message || ('HTTP ' + res.status));
           const stats = result.stats || {};
-          showToast(
-            '恢复成功：订阅 ' + (stats.subscriptions || 0) +
-            ' 条，规则 ' + (stats.reminderRules || 0) + ' 条',
-            'success',
-            5000
-          );
-          // 清空已选文件并重新加载配置表单（同步主题）
+          showToast('恢复成功：订阅 ' + (stats.subscriptions || 0) + ' 条，规则 ' + (stats.reminderRules || 0) + ' 条', 'success', 5000);
           if (fileInput) fileInput.value = '';
-          if (typeof loadConfig === 'function') {
-            try {
-              await loadConfig();
-              const themeEl = document.getElementById('themeModeSelect');
-              if (themeEl && window.updateAppTheme) window.updateAppTheme(themeEl.value);
-            } catch (_) { /* ignore */ }
-          } else {
-            setTimeout(function () { location.reload(); }, 800);
-          }
+          await loadConfig();
+          const themeEl = document.getElementById('themeModeSelect');
+          if (themeEl && window.updateAppTheme) window.updateAppTheme(themeEl.value);
         } catch (e) {
           if (e && e.message === 'AUTH_EXPIRED') return;
-          console.error(e);
           showToast('恢复失败: ' + (e.message || e), 'error', 6000);
         } finally {
           importBtn.disabled = false;
@@ -1841,6 +1701,53 @@
         }
       });
     })();
+
+    window.addEventListener('load', () => {
+      wireSecretInput('tgBotToken', 'TG_BOT_TOKEN');
+      wireSecretInput('notifyxApiKey', 'NOTIFYX_API_KEY');
+      wireSecretInput('webhookUrl', 'WEBHOOK_URL');
+      wireSecretInput('webhookHeaders', 'WEBHOOK_HEADERS');
+      wireSecretInput('wechatbotWebhook', 'WECHATBOT_WEBHOOK');
+      wireSecretInput('resendApiKey', 'RESEND_API_KEY');
+      wireSecretInput('barkDeviceKey', 'BARK_DEVICE_KEY');
+      wireSecretInput('thirdPartyToken', 'THIRD_PARTY_API_TOKEN');
+      wireSecretInput('calendarToken', 'CALENDAR_TOKEN');
+      wireSecretInput('gotifyAppToken', 'GOTIFY_APP_TOKEN');
+      wireSecretInput('ntfyToken', 'NTFY_TOKEN');
+      wireSecretInput('serverchanSendKey', 'SERVERCHAN_SENDKEY');
+      wireSecretInput('pushplusToken', 'PUSHPLUS_TOKEN');
+      wireSecretInput('wpushApikey', 'WPUSH_APIKEY');
+
+      wireClearSecretButton('clearTgBotToken', 'tgBotToken', 'TG_BOT_TOKEN');
+      wireClearSecretButton('clearNotifyxApiKey', 'notifyxApiKey', 'NOTIFYX_API_KEY');
+      wireClearSecretButton('clearWebhookUrl', 'webhookUrl', 'WEBHOOK_URL');
+      wireClearSecretButton('clearWebhookHeaders', 'webhookHeaders', 'WEBHOOK_HEADERS');
+      wireClearSecretButton('clearWechatbotWebhook', 'wechatbotWebhook', 'WECHATBOT_WEBHOOK');
+      wireClearSecretButton('clearResendApiKey', 'resendApiKey', 'RESEND_API_KEY');
+      wireClearSecretButton('clearBarkDeviceKey', 'barkDeviceKey', 'BARK_DEVICE_KEY');
+      wireClearSecretButton('clearThirdPartyToken', 'thirdPartyToken', 'THIRD_PARTY_API_TOKEN');
+      wireClearSecretButton('clearCalendarToken', 'calendarToken', 'CALENDAR_TOKEN');
+      wireClearSecretButton('clearGotifyAppToken', 'gotifyAppToken', 'GOTIFY_APP_TOKEN');
+      wireClearSecretButton('clearNtfyToken', 'ntfyToken', 'NTFY_TOKEN');
+      wireClearSecretButton('clearServerchanSendKey', 'serverchanSendKey', 'SERVERCHAN_SENDKEY');
+      wireClearSecretButton('clearPushplusToken', 'pushplusToken', 'PUSHPLUS_TOKEN');
+      wireClearSecretButton('clearWpushApikey', 'wpushApikey', 'WPUSH_APIKEY');
+
+      const ntfyTopicInput = document.getElementById('ntfyTopic');
+      if (ntfyTopicInput) ntfyTopicInput.addEventListener('input', refreshChannelBadges);
+
+      const initialHash = window.location.hash.replace(/^#/, '');
+      activateTab(initialHash || 'general');
+
+      loadConfig();
+
+      const form = document.getElementById('configForm');
+      form.addEventListener('input', markConfigDirty);
+      form.addEventListener('change', markConfigDirty);
+      window.addEventListener('beforeunload', (e) => {
+        if (configDirty) { e.preventDefault(); e.returnValue = ''; }
+      });
+    });
   </script>
 </body>
 </html>

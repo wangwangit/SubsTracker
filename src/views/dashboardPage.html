@@ -6,237 +6,218 @@
   <title>仪表盘 - SubsTracker</title>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
-  ${themeResources}  <style>
-    .stat-card{background:white;border-radius:12px;padding:1.5rem;box-shadow:0 2px 8px rgba(0,0,0,0.1);transition:transform 0.2s,box-shadow 0.2s}
-    .stat-card:hover{transform:translateY(-4px);box-shadow:0 4px 16px rgba(0,0,0,0.15)}
-    .stat-card-header{color:#6b7280;font-size:0.875rem;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.5rem}
-    .stat-card-value{font-size:2rem;font-weight:700;color:#1f2937;margin-bottom:0.25rem}
-    .stat-card-subtitle{color:#9ca3af;font-size:0.875rem}
-    .stat-card-trend{display:inline-flex;align-items:center;gap:0.25rem;font-size:0.875rem;margin-top:0.5rem;padding:0.25rem 0.5rem;border-radius:6px}
-    .stat-card-trend.up{color:#10b981;background:#d1fae5}
-    .stat-card-trend.down{color:#ef4444;background:#fee2e2}
-    .stat-card-trend.flat{color:#6b7280;background:#f3f4f6}
-    .list-item{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border-radius:8px;transition:background 0.2s}
-    .list-item:hover{background:#f9fafb}
-    .list-item:not(:last-child){border-bottom:1px solid #f3f4f6}
-    .list-item-content{flex:1;min-width:0}
-    .list-item-name{font-weight:600;color:#1f2937;margin-bottom:0.25rem;word-break:break-word}
-    .list-item-meta{display:flex;align-items:center;gap:0.75rem;font-size:0.875rem;color:#6b7280;flex-wrap:wrap}
-    .list-item-amount{font-size:1.125rem;font-weight:700;color:#10b981;flex-shrink:0;white-space:nowrap}
-    .list-item-badge{display:inline-block;padding:0.25rem 0.75rem;border-radius:12px;font-size:0.75rem;font-weight:500;background:#e0e7ff;color:#4f46e5}
-    .ranking-item{margin-bottom:1rem}
-    .ranking-item-header{display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.5rem}
-    .ranking-item-name{font-weight:600;color:#1f2937;min-width:0;word-break:break-word}
-    .ranking-item-value{display:flex;align-items:center;gap:0.5rem;font-size:0.875rem;flex-shrink:0;white-space:nowrap}
-    .ranking-item-amount{font-weight:700;color:#1f2937}
-    .ranking-item-percentage{color:#10b981}
-    .ranking-progress{width:100%;height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden}
-    .ranking-progress-bar{height:100%;border-radius:4px;transition:width 0.6s ease}
-    .ranking-progress-bar.color-1{background:linear-gradient(90deg,#6366f1,#8b5cf6)}
-    .ranking-progress-bar.color-2{background:linear-gradient(90deg,#10b981,#059669)}
-    .ranking-progress-bar.color-3{background:linear-gradient(90deg,#f59e0b,#d97706)}
-    .ranking-progress-bar.color-4{background:linear-gradient(90deg,#ef4444,#dc2626)}
-    .ranking-progress-bar.color-5{background:linear-gradient(90deg,#8b5cf6,#7c3aed)}
-    .empty-state{text-align:center;padding:3rem 1rem;color:#9ca3af}
-    .empty-state-icon{font-size:3rem;margin-bottom:1rem;opacity:0.5}
-    .empty-state-text{font-size:0.875rem}
-    /* === Dashboard 暗黑模式修复 === */
-    html.dark .stat-card {
-      background: #1f2937; /* 深色卡片背景 */
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
-    }
-    html.dark .stat-card-header { color: #9ca3af; }
-    html.dark .stat-card-value { color: #f3f4f6; } /* 白色文字 */
-    html.dark .stat-card-subtitle { color: #9ca3af; }
-    html.dark .stat-card-trend.flat { background: #374151; color: #9ca3af; }
-    html.dark .stat-card-trend.up { background: rgba(16, 185, 129, 0.2); }
-    html.dark .stat-card-trend.down { background: rgba(239, 68, 68, 0.2); }
-    html.dark .list-item:hover { background: #374151; }
-    html.dark .list-item:not(:last-child) { border-bottom-color: #374151; }
-    html.dark .list-item-name { color: #f3f4f6; } /* 列表项名称变白 */
-    html.dark .list-item-meta { color: #9ca3af; }
-    html.dark .list-item-badge { background: #3730a3; color: #c7d2fe; }
-    html.dark .ranking-item-name { color: #f3f4f6; } /* 排行榜名称变白 */
-    html.dark .ranking-item-amount { color: #e5e7eb; } /* 金额变白 */
-    html.dark .ranking-progress { background: #374151; }
-    /* 修复右上角标签与状态徽章在暗黑模式下的对比度 */
-    html.dark .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.2) !important; color: #a5b4fc !important; }
-    html.dark .text-indigo-800 { color: #c7d2fe !important; }
-    html.dark .bg-green-100 { background-color: rgba(16, 185, 129, 0.2) !important; }
-    html.dark .text-green-700 { color: #6ee7b7 !important; }
-    html.dark .bg-yellow-100 { background-color: rgba(245, 158, 11, 0.2) !important; }
-    html.dark .text-yellow-700 { color: #fcd34d !important; }
-    html.dark .bg-red-100 { background-color: rgba(239, 68, 68, 0.2) !important; }
-    html.dark .text-red-700 { color: #fca5a5 !important; }
-    html.dark .border-gray-100 { border-color: #374151 !important; }
-    html.dark #refreshBtn:hover { background-color: rgba(99, 102, 241, 0.15) !important; }
-    .loading-skeleton{background:linear-gradient(90deg,#f3f4f6 25%,#e5e7eb 50%,#f3f4f6 75%);background-size:200% 100%;animation:loading 1.5s infinite;height:100px;border-radius:8px}
-    /* 暗黑模式骨架屏 */
-    html.dark .loading-skeleton { background: linear-gradient(90deg, #374151 25%, #4b5563 50%, #374151 75%); }
-    @keyframes loading{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  ${themeResources}
+  <style>
+    .stat-card { padding: 1.35rem 1.45rem; position: relative; overflow: hidden; }
+    .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+    .stat-card.accent-blue::before { background-color: #0071E3; }
+    .stat-card.accent-green::before { background-color: #16A34A; }
+    .stat-card.accent-orange::before { background-color: #F97316; }
+    .stat-card.accent-red::before { background-color: #EF4444; }
+    .stat-card.accent-teal::before { background-color: #0EA5E9; }
+    .stat-card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.65rem; }
+    .stat-card-header { color: var(--text-muted); font-size: 0.8rem; font-weight: 500; margin-bottom: 0; }
+    .stat-icon { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem; flex-shrink: 0; }
+    .stat-icon.is-blue { background-color: rgba(0, 113, 227, 0.11); color: #0071E3; }
+    .stat-icon.is-green { background-color: rgba(22, 163, 74, 0.12); color: #16A34A; }
+    .stat-icon.is-orange { background-color: rgba(249, 115, 22, 0.12); color: #EA580C; }
+    .stat-icon.is-red { background-color: rgba(239, 68, 68, 0.12); color: #DC2626; }
+    .stat-icon.is-teal { background-color: rgba(14, 165, 233, 0.12); color: #0284C7; }
+    html.dark .stat-icon.is-blue { background-color: rgba(10, 132, 255, 0.2); color: #409CFF; }
+    html.dark .stat-icon.is-green { background-color: rgba(34, 197, 94, 0.2); color: #4ADE80; }
+    html.dark .stat-icon.is-orange { background-color: rgba(249, 115, 22, 0.2); color: #FB923C; }
+    html.dark .stat-icon.is-red { background-color: rgba(239, 68, 68, 0.2); color: #FF6961; }
+    html.dark .stat-icon.is-teal { background-color: rgba(56, 189, 248, 0.2); color: #38BDF8; }
+    .stat-card-value { font-size: 1.9rem; line-height: 1.15; font-weight: 700; color: var(--text-primary); letter-spacing: -0.024em; font-variant-numeric: tabular-nums; }
+    .stat-card-subtitle { color: var(--text-muted); font-size: 0.78rem; margin-top: 0.45rem; }
+    .stat-card-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 600; margin-top: 0.65rem; padding: 0.2rem 0.55rem; border-radius: 9999px; }
+
+    .renewal-badge { display: inline-flex; align-items: center; padding: 0.12rem 0.48rem; border-radius: 9999px; font-size: 0.7rem; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+    .renewal-badge.is-today { background-color: #EF4444; color: #FFFFFF; }
+    .renewal-badge.is-urgent { background-color: #F97316; color: #FFFFFF; }
+    .renewal-badge.is-soon { background-color: rgba(245, 158, 11, 0.16); color: #B45309; }
+    .renewal-badge.is-ok { background-color: rgba(22, 163, 74, 0.13); color: #15803D; }
+    html.dark .renewal-badge.is-today { background-color: #DC2626; color: #FEF2F2; }
+    html.dark .renewal-badge.is-urgent { background-color: #EA580C; color: #FFF7ED; }
+    html.dark .renewal-badge.is-soon { background-color: rgba(245, 158, 11, 0.22); color: #FBBF24; }
+    html.dark .renewal-badge.is-ok { background-color: rgba(34, 197, 94, 0.2); color: #4ADE80; }
+
+    .list-item { display: flex; align-items: center; justify-content: space-between; gap: 0.85rem; padding: 0.95rem 1.25rem; border-bottom: 1px solid var(--border-hairline); transition: background-color 0.12s ease; }
+    .list-item:last-child { border-bottom: none; }
+    .list-item:hover { background-color: rgba(0, 0, 0, 0.02); }
+    html.dark .list-item:hover { background-color: rgba(255, 255, 255, 0.03); }
+    .list-item-content { flex: 1; min-width: 0; }
+    .list-item-name { font-weight: 600; font-size: 0.92rem; color: var(--text-primary); word-break: break-word; letter-spacing: -0.01em; }
+    .list-item-meta { display: flex; align-items: center; gap: 0.5rem; font-size: 0.76rem; color: var(--text-muted); flex-wrap: wrap; margin-top: 0.3rem; }
+    .list-item-amount { font-size: 0.96rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    .tag-chip { display: inline-flex; align-items: center; padding: 0.14rem 0.52rem; border-radius: 6px; font-size: 0.7rem; font-weight: 500; background-color: var(--surface-subtle); color: var(--text-secondary); }
+    .tag-chip.auto { background-color: rgba(52, 199, 89, 0.13); color: #1E7E34; }
+    .tag-chip.manual { background-color: rgba(255, 149, 0, 0.15); color: #A85A00; }
+    html.dark .tag-chip { background-color: rgba(255, 255, 255, 0.08); color: #D1D1D6; }
+    html.dark .tag-chip.auto { background-color: rgba(48, 209, 88, 0.18); color: #30D158; }
+    html.dark .tag-chip.manual { background-color: rgba(255, 159, 10, 0.18); color: #FF9F0A; }
+
+    .ranking-item { margin-bottom: 1rem; }
+    .ranking-item:last-child { margin-bottom: 0; }
+    .ranking-item-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.4rem; font-size: 0.85rem; }
+    .ranking-item-name { font-weight: 500; color: var(--text-primary); min-width: 0; word-break: break-word; }
+    .ranking-item-value { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ranking-item-amount { font-weight: 600; color: var(--text-primary); }
+    .ranking-item-percentage { color: var(--text-muted); min-width: 2.5rem; text-align: right; }
+    .ranking-progress { width: 100%; height: 6px; background-color: var(--surface-subtle); border-radius: 9999px; overflow: hidden; }
+    .ranking-progress-bar { height: 100%; border-radius: 9999px; transition: width 0.45s ease; }
+    .ranking-progress-bar.color-1 { background-color: #0071E3; }
+    .ranking-progress-bar.color-2 { background-color: #16A34A; }
+    .ranking-progress-bar.color-3 { background-color: #F97316; }
+    .ranking-progress-bar.color-4 { background-color: #EF4444; }
+    .ranking-progress-bar.color-5 { background-color: #0EA5E9; }
+    html.dark .ranking-progress-bar.color-1 { background-color: #0A84FF; }
+    html.dark .ranking-progress-bar.color-2 { background-color: #22C55E; }
+    html.dark .ranking-progress-bar.color-3 { background-color: #FB923C; }
+    html.dark .ranking-progress-bar.color-4 { background-color: #F87171; }
+    html.dark .ranking-progress-bar.color-5 { background-color: #38BDF8; }
+
+    .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--text-muted); }
+    .empty-state-icon { font-size: 1.75rem; margin-bottom: 0.5rem; opacity: 0.55; }
+    .empty-state-text { font-size: 0.85rem; }
+    .loading-skeleton { background: linear-gradient(90deg, #F2F2F7 25%, #E8E8ED 50%, #F2F2F7 75%); background-size: 200% 100%; animation: loading 1.4s infinite; height: 104px; border-radius: 14px; }
+    @keyframes loading { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
   </style>
 </head>
 <body class="bg-gray-100 min-h-screen">
-  <nav class="bg-white shadow-md relative z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between h-16">
-        <div class="flex items-center flex-shrink-0">
-          <div class="flex items-center">
-            <i class="fas fa-calendar-check text-indigo-600 text-2xl mr-2"></i>
-            <span class="font-bold text-xl text-gray-800">订阅管理系统</span>
-          </div>
-          <span id="systemTimeDisplay" class="ml-4 text-base text-indigo-600 font-normal hidden md:block pt-1"></span>
-        </div>
-        
-        <div class="hidden md:flex items-center space-x-4 ml-auto">
-          <a href="/admin/dashboard" class="text-indigo-600 border-b-2 border-indigo-600 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-chart-line mr-1"></i>仪表盘
-          </a>
-          <a href="/admin" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-list mr-1"></i>订阅列表
-          </a>
-          <a href="/admin/notify-logs" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-history mr-1"></i>通知历史
-          </a>
-          <a href="/admin/config" class="text-gray-700 hover:text-gray-900 border-b-2 border-transparent hover:border-gray-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-cog mr-1"></i>系统配置
-          </a>
-          <a href="/api/logout" class="text-gray-700 hover:text-red-600 border-b-2 border-transparent hover:border-red-300 px-3 py-2 rounded-md text-sm font-medium transition">
-            <i class="fas fa-sign-out-alt mr-1"></i>退出登录
-          </a>
-        </div>
-
-        <div class="flex items-center md:hidden ml-auto">
-          <button id="mobile-menu-btn" type="button" aria-expanded="false" aria-label="切换导航菜单" class="text-gray-600 hover:text-indigo-600 focus:outline-none p-2 rounded-md hover:bg-gray-100 active:bg-gray-200 transition-colors">
-            <i class="fas fa-bars text-xl"></i>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-b border-gray-200 w-full">
-      <div class="px-4 pt-2 pb-4 space-y-2">
-        <div id="mobileTimeDisplay" class="px-3 py-2 text-xs text-indigo-600 text-right border-b border-gray-100 mb-2"></div>
-        <a href="/admin/dashboard" class="block px-3 py-3 rounded-md text-base font-medium text-indigo-600 bg-indigo-50">
-          <i class="fas fa-chart-line w-6 text-center mr-2"></i>仪表盘
-        </a>
-        <a href="/admin" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-list w-6 text-center mr-2"></i>订阅列表
-        </a>
-        <a href="/admin/notify-logs" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-history w-6 text-center mr-2"></i>通知历史
-        </a>
-        <a href="/admin/config" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 active:bg-indigo-100 transition-colors">
-          <i class="fas fa-cog w-6 text-center mr-2"></i>系统配置
-        </a>
-        <a href="/api/logout" class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-red-50 hover:text-red-600 active:bg-red-100 transition-colors">
-          <i class="fas fa-sign-out-alt w-6 text-center mr-2"></i>退出登录
-        </a>
-      </div>
-    </div>
-  </nav>
+  ${navbar}
 
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-800">📊 仪表盘</h2>
-      <p class="text-sm text-gray-500 mt-1">订阅费用和活动概览（统计金额已折合为 CNY）</p>
-    </div>
-
-    <div class="bg-white rounded-lg shadow-md overflow-hidden mb-6">
-      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-2">
-          <i class="fas fa-history text-indigo-500"></i>
-          <h3 class="text-lg font-medium text-gray-900">自动提醒任务状态</h3>
-        </div>
-        <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded-full whitespace-nowrap">Cron 可观测性</span>
+    <!-- 顶部标题 + 紧凑定时任务胶囊 + 刷新 -->
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-7">
+      <div>
+        <h1 class="text-3xl font-bold text-gray-900" style="letter-spacing: -0.025em;">仪表盘</h1>
+        <p id="dashboardSubtitle" class="text-sm text-gray-500 mt-1.5">固定开销与近期续费总览</p>
       </div>
-      <div class="p-6" id="schedulerStatus">
-        <div class="loading-skeleton"></div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a href="/admin/notify-logs#scheduler" id="schedulerPill" class="cron-pill" title="查看定时任务状态与通知历史">
+          <span class="cron-dot idle" id="schedulerPillDot"></span>
+          <span id="schedulerPillText">检查定时任务状态中…</span>
+          <i class="fas fa-chevron-right text-gray-400" style="font-size:10px;"></i>
+        </a>
+        <button id="refreshBtn" type="button" onclick="manualRefresh()" class="btn-outline px-3.5 py-1.5 text-xs font-medium inline-flex items-center">
+          <i class="fas fa-sync-alt mr-1.5"></i>刷新
+        </button>
       </div>
     </div>
 
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-lg font-medium text-gray-900"><i class="fas fa-chart-pie text-indigo-500 mr-2"></i>数据概览</h2>
-      <button id="refreshBtn" onclick="manualRefresh()" class="text-sm text-indigo-600 hover:text-indigo-800 px-3 py-1 rounded hover:bg-indigo-50 transition">
-        <i class="fas fa-sync-alt mr-1"></i>刷新
-      </button>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6" id="statsGrid">
+    <!-- 4 张核心财务卡片 -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-7" id="statsGrid">
+      <div class="loading-skeleton"></div>
       <div class="loading-skeleton"></div>
       <div class="loading-skeleton"></div>
       <div class="loading-skeleton"></div>
     </div>
 
-    <div class="bg-white rounded-lg shadow-md overflow-hidden mb-6">
-      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-2">
-          <i class="fas fa-calendar-check text-blue-500"></i>
-          <h3 class="text-lg font-medium text-gray-900">最近支付</h3>
-        </div>
-        <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded-full whitespace-nowrap">过去7天</span>
-      </div>
-      <div class="p-6" id="recentPayments">
-        <div class="loading-skeleton"></div>
-      </div>
-    </div>
-
-    <div class="bg-white rounded-lg shadow-md overflow-hidden mb-6">
-      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-2">
-          <i class="fas fa-clock text-yellow-500"></i>
-          <h3 class="text-lg font-medium text-gray-900">即将续费</h3>
-        </div>
-        <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded-full whitespace-nowrap">未来7天</span>
-      </div>
-      <div class="p-6" id="upcomingRenewals">
-        <div class="loading-skeleton"></div>
-      </div>
-    </div>
-
-    <div class="bg-white rounded-lg shadow-md overflow-hidden mb-6">
-      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-2">
-          <i class="fas fa-stream text-indigo-500"></i>
-          <h3 class="text-lg font-medium text-gray-900">自动提醒任务历史（最近10次）</h3>
-        </div>
-      </div>
-      <div class="p-6" id="schedulerStatusHistory">
-        <div class="loading-skeleton"></div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div class="bg-white rounded-lg shadow-md overflow-hidden">
+    <!-- 中段双栏：即将续费 + 续费月历 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-7 items-start">
+      <div class="lg:col-span-7 ui-card overflow-hidden flex flex-col">
         <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
-          <div class="flex items-center gap-2">
-            <i class="fas fa-chart-bar text-purple-500"></i>
-            <h3 class="text-lg font-medium text-gray-900">按类型支出排行</h3>
+          <div class="flex items-center gap-2.5">
+            <i class="far fa-clock text-gray-500"></i>
+            <h2 class="text-base font-semibold text-gray-900" style="letter-spacing: -0.012em;">即将续费</h2>
           </div>
-          <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded-full whitespace-nowrap">年度统计 (折合CNY)</span>
+          <div class="segmented-control" role="tablist" aria-label="即将续费时间范围">
+            <button type="button" class="segmented-btn active" data-renewal-window="7" id="renewalTab7">未来 7 天</button>
+            <button type="button" class="segmented-btn" data-renewal-window="30" id="renewalTab30">未来 30 天</button>
+          </div>
         </div>
-        <div class="p-6" id="expenseByType">
-          <div class="loading-skeleton"></div>
+        <div id="upcomingRenewals" class="flex-1">
+          <div class="p-6"><div class="loading-skeleton"></div></div>
         </div>
       </div>
 
-      <div class="bg-white rounded-lg shadow-md overflow-hidden">
-        <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
-          <div class="flex items-center gap-2">
-            <i class="fas fa-folder text-green-500"></i>
-            <h3 class="text-lg font-medium text-gray-900">按分类支出统计</h3>
+      <div class="lg:col-span-5 ui-card overflow-hidden flex flex-col">
+        <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <i class="far fa-calendar-alt text-gray-500"></i>
+            <h2 class="text-base font-semibold text-gray-900" style="letter-spacing: -0.012em;">续费月历</h2>
           </div>
-          <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded-full whitespace-nowrap">年度统计 (折合CNY)</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="calPrevBtn" class="btn-outline px-2.5 py-1 text-xs" title="上个月"><i class="fas fa-chevron-left"></i></button>
+            <button type="button" id="calTodayBtn" class="btn-outline px-3 py-1 text-xs font-medium">本月</button>
+            <button type="button" id="calNextBtn" class="btn-outline px-2.5 py-1 text-xs" title="下个月"><i class="fas fa-chevron-right"></i></button>
+          </div>
         </div>
-        <div class="p-6" id="expenseByCategory">
-          <div class="loading-skeleton"></div>
+        <div class="p-5 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div id="calMonthLabel" class="text-sm font-semibold text-gray-900 tabular-nums">-</div>
+            <div class="flex items-center gap-3 text-xs text-gray-500">
+              <span class="inline-flex items-center gap-1.5"><span class="cal-dot"></span>自动</span>
+              <span class="inline-flex items-center gap-1.5"><span class="cal-dot manual"></span>手动</span>
+            </div>
+          </div>
+          <div class="cal-grid text-center text-xs font-medium text-gray-500 mb-1.5">
+            <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+          </div>
+          <div id="calDaysGrid" class="cal-grid"></div>
+          <div id="calSelectedDetail" class="mt-4 pt-3.5 border-t border-gray-200 text-xs text-gray-500">
+            点击带圆点的日期查看当日到期订阅
+          </div>
         </div>
+      </div>
+    </div>
+
+    <!-- 支出分布双视角切换 -->
+    <div class="ui-card overflow-hidden mb-7">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2.5">
+          <i class="fas fa-chart-bar text-gray-500"></i>
+          <h2 class="text-base font-semibold text-gray-900" style="letter-spacing: -0.012em;">支出结构分析</h2>
+          <span id="breakdownHint" class="text-xs text-gray-500">（折合年化）</span>
+        </div>
+        <div class="segmented-control" role="tablist" aria-label="支出统计口径">
+          <button type="button" class="segmented-btn active" data-breakdown-mode="recurring" id="breakdownRecurringBtn">活跃订阅年化</button>
+          <button type="button" class="segmented-btn" data-breakdown-mode="actual" id="breakdownActualBtn">本年实付流水</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gray-200">
+        <div class="p-6">
+          <h3 class="text-sm font-semibold text-gray-700 mb-4">按类型排行</h3>
+          <div id="expenseByType"><div class="loading-skeleton"></div></div>
+        </div>
+        <div class="p-6">
+          <h3 class="text-sm font-semibold text-gray-700 mb-4">按分类统计</h3>
+          <div id="expenseByCategory"><div class="loading-skeleton"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 最近支付 -->
+    <div class="ui-card overflow-hidden">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2.5">
+          <i class="fas fa-receipt text-gray-500"></i>
+          <h2 class="text-base font-semibold text-gray-900" style="letter-spacing: -0.012em;">最近支付</h2>
+        </div>
+        <span class="tag-chip">过去 7 天</span>
+      </div>
+      <div id="recentPayments">
+        <div class="p-6"><div class="loading-skeleton"></div></div>
       </div>
     </div>
   </div>
 
   <script>
-    // 统一 API 请求封装：401 自动跳转登录页
+    const CURRENCY_SYMBOLS = {
+      CNY: '¥', USD: '$', HKD: 'HK$', TWD: 'NT$',
+      JPY: 'JP¥', EUR: '€', GBP: '£', KRW: '₩', TRY: '₺'
+    };
+
+    let dashboardState = null;
+    let renewalWindow = 7;
+    let breakdownMode = 'recurring';
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+    let calSelectedKey = '';
+    let calInitialized = false;
+
     async function apiFetch(url, options) {
       const response = await fetch(url, options);
       if (response.status === 401) {
@@ -255,14 +236,51 @@
         .replace(/'/g, '&#39;');
     }
 
-    function formatDateTime(iso, tz) {
-      if (!iso) return '未知时间';
+    function safeHttpUrl(url) {
+      if (typeof url !== 'string') return '';
+      const trimmed = url.trim();
+      return /^https?:\/\//i.test(trimmed) ? trimmed : '';
+    }
+
+    function getSymbol(currency) {
+      const code = String(currency || 'CNY').trim().toUpperCase();
+      return CURRENCY_SYMBOLS[code] || (code ? code + ' ' : '¥');
+    }
+
+    function formatMoney(amount, currency) {
+      const n = Number(amount) || 0;
+      return getSymbol(currency) + n.toFixed(2);
+    }
+
+    function convertAmount(amount, fromCurrency, toCurrency, rates) {
+      const n = Number(amount);
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      const from = String(fromCurrency || 'CNY').toUpperCase();
+      const to = String(toCurrency || 'CNY').toUpperCase();
+      if (from === to) return n;
+      const fromRate = rates && rates[from];
+      const cny = from === 'CNY' ? n : (Number.isFinite(fromRate) && fromRate > 0 ? n / fromRate : n);
+      if (to === 'CNY') return cny;
+      const toRate = rates && rates[to];
+      return Number.isFinite(toRate) && toRate > 0 ? cny * toRate : cny;
+    }
+
+    function formatDateKeyInTz(iso, tz) {
+      if (!iso) return '';
       const d = new Date(iso);
-      if (Number.isNaN(d.getTime())) return '未知时间';
+      if (Number.isNaN(d.getTime())) return '';
       try {
-        return tz ? d.toLocaleString('zh-CN', { timeZone: tz }) : d.toLocaleString('zh-CN');
+        const dtf = new Intl.DateTimeFormat('en-CA', {
+          timeZone: tz || 'UTC',
+          year: 'numeric', month: '2-digit', day: '2-digit'
+        });
+        const parts = dtf.formatToParts(d);
+        const y = parts.find(p => p.type === 'year')?.value;
+        const m = parts.find(p => p.type === 'month')?.value;
+        const day = parts.find(p => p.type === 'day')?.value;
+        return y && m && day ? `${y}-${m}-${day}` : '';
       } catch {
-        return d.toLocaleString('zh-CN');
+        return d.toISOString().slice(0, 10);
       }
     }
 
@@ -277,353 +295,454 @@
       }
     }
 
-    // 定义货币符号映射（与 src/core/currency-format.js 保持一致）
-    const currencySymbols = {
-      'CNY': '¥', 'USD': '$', 'HKD': 'HK$', 'TWD': 'NT$',
-      'JPY': 'JP¥', 'EUR': '€', 'GBP': '£', 'KRW': '₩', 'TRY': '₺'
-    };
-    function getSymbol(currency) {
-      const code = String(currency || 'CNY').trim().toUpperCase();
-      return currencySymbols[code] || (code ? code + ' ' : '¥');
-    }
-
-    // 前端统一本地时区显示
-    async function showSystemTime() {
+    function formatTimeShort(iso, tz) {
+      if (!iso) return '未知';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '未知';
       try {
-        const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-
-        function formatTimezoneDisplay(tz) {
-          try {
-            const now = new Date();
-            const dtf = new Intl.DateTimeFormat('en-US', {
-              timeZone: tz,
-              hour12: false,
-              year: 'numeric', month: '2-digit', day: '2-digit',
-              hour: '2-digit', minute: '2-digit', second: '2-digit'
-            });
-            const parts = dtf.formatToParts(now);
-            const get = type => Number(parts.find(x => x.type === type).value);
-            const target = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-            const utc = now.getTime();
-            const offset = Math.round((target - utc) / (1000 * 60 * 60));
-            const offsetStr = offset >= 0 ? '+' + offset : offset;
-            return `${tz} (UTC${offsetStr})`;
-          } catch (error) {
-            console.error('格式化时区显示失败:', error);
-            return tz;
-          }
-        }
-
-        function update() {
-          const now = new Date();
-          const timeStr = now.toLocaleString('zh-CN', {
-            timeZone: localTimezone,
-            year: 'numeric', month: '2-digit', day: '2-digit',
-            hour: '2-digit', minute: '2-digit', second: '2-digit'
-          });
-          const tzStr = formatTimezoneDisplay(localTimezone);
-          const el = document.getElementById('systemTimeDisplay');
-          if (el) {
-            el.textContent = `${timeStr}  ${tzStr}`;
-          }
-          const mobileEl = document.getElementById('mobileTimeDisplay');
-          if (mobileEl) {
-            mobileEl.textContent = `${timeStr} ${tzStr}`;
-          }
-        }
-
-        update();
-        setInterval(update, 1000);
-      } catch (e) {
-        console.error(e);
+        return d.toLocaleString('zh-CN', {
+          timeZone: tz || 'UTC',
+          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+      } catch {
+        return d.toLocaleString('zh-CN');
       }
     }
 
-    async function loadDashboardData(){
+    function formatClockTimezoneDisplay(tz) {
+      try {
+        const now = new Date();
+        const dtf = new Intl.DateTimeFormat('en-US', {
+          timeZone: tz, hour12: false,
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+        const parts = dtf.formatToParts(now);
+        const get = t => Number(parts.find(x => x.type === t).value);
+        const target = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+        const offset = Math.round((target - now.getTime()) / 3600000);
+        return `${tz} (UTC${offset >= 0 ? '+' + offset : offset})`;
+      } catch {
+        return tz;
+      }
+    }
+
+    function showSystemTime() {
+      const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      const update = () => {
+        const now = new Date();
+        const timeStr = now.toLocaleString('zh-CN', {
+          timeZone: localTimezone,
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+        const tzStr = formatClockTimezoneDisplay(localTimezone);
+        const el = document.getElementById('systemTimeDisplay');
+        if (el) el.textContent = `${timeStr}  ${tzStr}`;
+        const mob = document.getElementById('mobileTimeDisplay');
+        if (mob) mob.textContent = `${timeStr} ${tzStr}`;
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    function renderSchedulerPill(data) {
+      const dot = document.getElementById('schedulerPillDot');
+      const text = document.getElementById('schedulerPillText');
+      if (!dot || !text) return;
+      const status = data && data.schedulerStatus;
+      dot.className = 'cron-dot';
+      if (!status) {
+        dot.classList.add('idle');
+        text.textContent = '定时检查尚未运行';
+        return;
+      }
+      const tz = status.timezone || data.timezone || 'UTC';
+      const when = formatTimeShort(status.lastRunAt || status.startedAt || status.finishedAt, tz);
+      const sendResult = status.sendResult || {};
+      const failedCount = Number(sendResult.failedCount) || 0;
+      const isSent = status.sent === true || Number(status.sentCount) > 0;
+      if (status.status === 'error' || failedCount > 0) {
+        dot.classList.add('err');
+        text.textContent = `定时任务异常 · ${when}`;
+      } else if (isSent) {
+        dot.classList.add('ok');
+        text.textContent = `最近已推送 · ${when}`;
+      } else {
+        dot.classList.add('ok');
+        text.textContent = `定时检查正常 · ${when}`;
+      }
+    }
+
+    function renderStats(data) {
+      const cur = data.displayCurrency || 'CNY';
+      const rec = data.recurringExpense || { monthly: 0, yearly: 0, activePricedCount: 0 };
+      const monthly = data.monthlyExpense || { amount: 0, trend: 0, trendDirection: 'flat' };
+      const yearly = data.yearlyExpense || { amount: 0, monthlyAverage: 0 };
+      const active = data.activeSubscriptions || { active: 0, total: 0, expiringSoon: 0 };
+      const up30 = Array.isArray(data.upcomingRenewals30) ? data.upcomingRenewals30 : [];
+      const up30Total = Number(data.upcoming30Total) || 0;
+
+      const trendDir = ['up', 'down', 'flat'].includes(monthly.trendDirection) ? monthly.trendDirection : 'flat';
+      const trendClass = trendDir === 'up' ? 'expense-trend-up' : trendDir === 'down' ? 'expense-trend-down' : 'expense-trend-flat';
+      const trendIcon = trendDir === 'up' ? 'arrow-up' : trendDir === 'down' ? 'arrow-down' : 'minus';
+      const trendLabel = trendDir === 'up' ? `较上月 +${Number(monthly.trend) || 0}%` : trendDir === 'down' ? `较上月 -${Number(monthly.trend) || 0}%` : '与上月持平';
+
+      const subEl = document.getElementById('dashboardSubtitle');
+      if (subEl) subEl.textContent = `固定开销与近期续费总览（统一折合为 ${cur}）`;
+
+      const hasUrgentSoon = Number(active.expiringSoon) > 0;
+      const upcomingAccent = hasUrgentSoon ? 'accent-red' : 'accent-orange';
+      const upcomingIconClass = hasUrgentSoon ? 'is-red' : 'is-orange';
+
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="ui-card stat-card accent-blue">
+          <div class="stat-card-top">
+            <div class="stat-card-header">折合月均固定开销</div>
+            <span class="stat-icon is-blue"><i class="fas fa-wallet"></i></span>
+          </div>
+          <div class="stat-card-value">${escapeHtml(formatMoney(rec.monthly, cur))}</div>
+          <div class="stat-card-subtitle">按 ${Number(rec.activePricedCount) || 0} 项计费活跃订阅折算</div>
+        </div>
+        <div class="ui-card stat-card accent-green">
+          <div class="stat-card-top">
+            <div class="stat-card-header">预计年化固定开销</div>
+            <span class="stat-icon is-green"><i class="fas fa-chart-line"></i></span>
+          </div>
+          <div class="stat-card-value">${escapeHtml(formatMoney(rec.yearly, cur))}</div>
+          <div class="stat-card-subtitle">活跃订阅 ${Number(active.active) || 0} / 总计 ${Number(active.total) || 0}</div>
+        </div>
+        <div class="ui-card stat-card ${upcomingAccent}">
+          <div class="stat-card-top">
+            <div class="stat-card-header">未来 30 天待续费</div>
+            <span class="stat-icon ${upcomingIconClass}"><i class="far fa-bell"></i></span>
+          </div>
+          <div class="stat-card-value">${escapeHtml(formatMoney(up30Total, cur))}</div>
+          <div class="stat-card-subtitle">共 ${up30.length} 项即将到期</div>
+          ${hasUrgentSoon ? `<div class="stat-card-badge expense-trend-up"><i class="fas fa-exclamation-circle"></i>${Number(active.expiringSoon)} 项 7 天内到期</div>` : ''}
+        </div>
+        <div class="ui-card stat-card accent-teal">
+          <div class="stat-card-top">
+            <div class="stat-card-header">本月实付（流水）</div>
+            <span class="stat-icon is-teal"><i class="fas fa-receipt"></i></span>
+          </div>
+          <div class="stat-card-value">${escapeHtml(formatMoney(monthly.amount, cur))}</div>
+          <div class="stat-card-subtitle">本年累计实付 ${escapeHtml(formatMoney(yearly.amount, cur))}</div>
+          <div class="stat-card-badge ${trendClass}"><i class="fas fa-${trendIcon}"></i>${escapeHtml(trendLabel)}</div>
+        </div>
+      `;
+    }
+
+    function renderUpcomingRenewals(data) {
+      const container = document.getElementById('upcomingRenewals');
+      if (!container) return;
+      const tz = data.timezone || undefined;
+      const items = renewalWindow === 30
+        ? (Array.isArray(data.upcomingRenewals30) ? data.upcomingRenewals30 : [])
+        : (Array.isArray(data.upcomingRenewals) ? data.upcomingRenewals : []);
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><i class="fas fa-check-circle text-green-500"></i></div><div class="empty-state-text">未来 ${renewalWindow} 天内没有即将到期的订阅</div></div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(s => {
+        const days = Number(s.daysUntilRenewal) || 0;
+        const daysText = days <= 0 ? '今天到期' : `${days} 天后`;
+        const badgeCls = days <= 0 ? 'is-today' : days <= 3 ? 'is-urgent' : days <= 7 ? 'is-soon' : 'is-ok';
+        const link = safeHttpUrl(s.url);
+        const linkHtml = link
+          ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="accent-text hover:underline ml-1.5" title="打开管理/续订页面"><i class="fas fa-external-link-alt" style="font-size:11px;"></i></a>`
+          : '';
+        const modeChip = s.autoRenew === false
+          ? '<span class="tag-chip manual">手动续订</span>'
+          : '<span class="tag-chip auto">自动续订</span>';
+        const amountHtml = Number(s.amount) > 0
+          ? `<div class="list-item-amount">${escapeHtml(formatMoney(s.amount, s.currency))}</div>`
+          : '<div class="text-xs text-gray-400">未设金额</div>';
+        const actionLinks = s.id
+          ? `<div class="flex items-center gap-1.5 mt-1.5 justify-end">
+               <a href="/admin?action=renew&id=${encodeURIComponent(s.id)}" class="btn-renew px-2.5 py-0.5 text-xs font-medium">续订</a>
+               <a href="/admin?action=edit&id=${encodeURIComponent(s.id)}" class="btn-outline px-2.5 py-0.5 text-xs font-medium">编辑</a>
+             </div>`
+          : '';
+        return `
+          <div class="list-item">
+            <div class="list-item-content">
+              <div class="list-item-name">${escapeHtml(s.name)}${linkHtml}</div>
+              <div class="list-item-meta">
+                <span class="tabular-nums"><i class="far fa-calendar mr-1"></i>${escapeHtml(formatDateOnly(s.renewalDate, tz))}</span>
+                <span class="renewal-badge ${badgeCls}">${escapeHtml(daysText)}</span>
+                ${modeChip}
+                ${s.customType ? `<span class="tag-chip">${escapeHtml(s.customType)}</span>` : ''}
+              </div>
+            </div>
+            <div class="text-right flex-shrink-0">
+              ${amountHtml}
+              ${actionLinks}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCalendar(data) {
+      const grid = document.getElementById('calDaysGrid');
+      const monthLabel = document.getElementById('calMonthLabel');
+      const detail = document.getElementById('calSelectedDetail');
+      if (!grid || !monthLabel || !detail) return;
+
+      const tz = data.timezone || 'UTC';
+      const cur = data.displayCurrency || 'CNY';
+      const rates = data.rates || {};
+      const todayKey = formatDateKeyInTz(new Date().toISOString(), tz);
+
+      if (!calInitialized && todayKey) {
+        const [ty, tm] = todayKey.split('-').map(Number);
+        calYear = ty;
+        calMonth = tm - 1;
+        calSelectedKey = todayKey;
+        calInitialized = true;
+      }
+
+      monthLabel.textContent = `${calYear} 年 ${calMonth + 1} 月`;
+
+      const subsByDate = {};
+      const subs = Array.isArray(data.calendarSubscriptions) ? data.calendarSubscriptions : [];
+      subs.forEach(s => {
+        const key = formatDateKeyInTz(s.expiryDate, tz);
+        if (!key) return;
+        if (!subsByDate[key]) subsByDate[key] = [];
+        subsByDate[key].push(s);
+      });
+
+      const firstDay = new Date(Date.UTC(calYear, calMonth, 1));
+      const startWeekday = firstDay.getUTCDay();
+      const daysInMonth = new Date(Date.UTC(calYear, calMonth + 1, 0)).getUTCDate();
+      const prevMonthDays = new Date(Date.UTC(calYear, calMonth, 0)).getUTCDate();
+
+      const cells = [];
+      for (let i = startWeekday - 1; i >= 0; i--) {
+        const d = prevMonthDays - i;
+        const mDate = new Date(Date.UTC(calYear, calMonth - 1, d));
+        const key = `${mDate.getUTCFullYear()}-${String(mDate.getUTCMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        cells.push({ day: d, key, other: true });
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        cells.push({ day: d, key, other: false });
+      }
+      let nextDay = 1;
+      while (cells.length % 7 !== 0) {
+        const mDate = new Date(Date.UTC(calYear, calMonth + 1, nextDay));
+        const key = `${mDate.getUTCFullYear()}-${String(mDate.getUTCMonth() + 1).padStart(2, '0')}-${String(nextDay).padStart(2, '0')}`;
+        cells.push({ day: nextDay++, key, other: true });
+      }
+
+      grid.innerHTML = cells.map(c => {
+        const list = subsByDate[c.key] || [];
+        const classes = ['cal-cell'];
+        if (c.other) classes.push('other-month');
+        if (c.key === todayKey) classes.push('today');
+        if (list.length > 0) classes.push('has-event');
+        if (c.key === calSelectedKey) classes.push('selected');
+        const dots = list.slice(0, 3).map(item =>
+          `<span class="cal-dot${item.autoRenew === false ? ' manual' : ''}"></span>`
+        ).join('');
+        return `<button type="button" class="${classes.join(' ')}" data-date-key="${escapeHtml(c.key)}" title="${escapeHtml(c.key)}${list.length ? ` (${list.length} 项到期)` : ''}"><span>${c.day}</span><span class="cal-dots">${dots}</span></button>`;
+      }).join('');
+
+      grid.querySelectorAll('.cal-cell').forEach(btn => {
+        btn.addEventListener('click', () => {
+          calSelectedKey = btn.dataset.dateKey || '';
+          renderCalendar(data);
+        });
+      });
+
+      if (!calSelectedKey) {
+        detail.innerHTML = '点击带圆点的日期查看当日到期订阅';
+        return;
+      }
+      const selectedList = subsByDate[calSelectedKey] || [];
+      if (selectedList.length === 0) {
+        detail.innerHTML = `<span class="font-medium text-gray-700 tabular-nums">${escapeHtml(calSelectedKey)}</span>：当天无到期订阅`;
+        return;
+      }
+      const sum = selectedList.reduce((acc, item) => acc + convertAmount(item.amount, item.currency, cur, rates), 0);
+      detail.innerHTML = `
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-semibold text-gray-800 tabular-nums">${escapeHtml(calSelectedKey)}（${selectedList.length} 项）</span>
+          <span class="font-semibold accent-text tabular-nums">${escapeHtml(formatMoney(sum, cur))}</span>
+        </div>
+        <div class="space-y-1">
+          ${selectedList.map(item => {
+            const url = safeHttpUrl(item.url);
+            return `<div class="flex items-center justify-between gap-2 py-1 border-b border-gray-100 last:border-b-0">
+              <div class="truncate">
+                <a href="/admin?action=edit&id=${encodeURIComponent(item.id)}" class="font-medium text-gray-800 hover:underline">${escapeHtml(item.name)}</a>
+                ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="accent-text ml-1"><i class="fas fa-external-link-alt"></i></a>` : ''}
+                ${item.autoRenew === false ? '<span class="ml-1 text-yellow-700">[手动]</span>' : ''}
+              </div>
+              <span class="font-medium text-gray-700 whitespace-nowrap tabular-nums">${Number(item.amount) > 0 ? escapeHtml(formatMoney(item.amount, item.currency)) : '-'}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderBreakdown(data) {
+      const cur = data.displayCurrency || 'CNY';
+      const hint = document.getElementById('breakdownHint');
+      if (hint) {
+        hint.textContent = breakdownMode === 'recurring'
+          ? `（活跃订阅折合年化，单位 ${cur}）`
+          : `（本年实际支付流水，单位 ${cur}）`;
+      }
+      const byType = breakdownMode === 'recurring' ? (data.recurringByType || []) : (data.expenseByType || []);
+      const byCategory = breakdownMode === 'recurring' ? (data.recurringByCategory || []) : (data.expenseByCategory || []);
+
+      const renderList = (items, keyName, emptyIcon, emptyText) => {
+        if (!Array.isArray(items) || items.length === 0) {
+          return `<div class="empty-state"><div class="empty-state-icon"><i class="fas fa-${emptyIcon}"></i></div><div class="empty-state-text">${emptyText}</div></div>`;
+        }
+        return items.map((item, i) => {
+          const pct = Math.max(0, Math.min(100, Number(item.percentage) || 0));
+          return `
+            <div class="ranking-item">
+              <div class="ranking-item-header">
+                <div class="ranking-item-name">${escapeHtml(item[keyName])}</div>
+                <div class="ranking-item-value">
+                  <span class="ranking-item-amount">${escapeHtml(formatMoney(item.amount, cur))}</span>
+                  <span class="ranking-item-percentage">${pct}%</span>
+                </div>
+              </div>
+              <div class="ranking-progress">
+                <div class="ranking-progress-bar color-${(i % 5) + 1}" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      const emptyMsg = breakdownMode === 'recurring' ? '暂无已填写金额的活跃订阅' : '本年暂无支付记录';
+      document.getElementById('expenseByType').innerHTML = renderList(byType, 'type', 'chart-bar', emptyMsg);
+      document.getElementById('expenseByCategory').innerHTML = renderList(byCategory, 'category', 'folder-open', emptyMsg);
+    }
+
+    function renderRecentPayments(data) {
+      const rp = document.getElementById('recentPayments');
+      if (!rp) return;
+      const tz = data.timezone || undefined;
+      const list = Array.isArray(data.recentPayments) ? data.recentPayments : [];
+      if (list.length === 0) {
+        rp.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="fas fa-inbox"></i></div><div class="empty-state-text">过去 7 天内没有支付记录</div></div>';
+        return;
+      }
+      rp.innerHTML = list.map(s => `
+        <div class="list-item">
+          <div class="list-item-content">
+            <div class="list-item-name">${escapeHtml(s.name)}</div>
+            <div class="list-item-meta">
+              <span class="tabular-nums"><i class="far fa-calendar mr-1"></i>${escapeHtml(formatDateOnly(s.paymentDate, tz))}</span>
+              ${s.customType ? `<span class="tag-chip">${escapeHtml(s.customType)}</span>` : ''}
+              ${s.note ? `<span>${escapeHtml(s.note)}</span>` : ''}
+            </div>
+          </div>
+          <div class="list-item-amount text-green-700">${escapeHtml(formatMoney(s.amount, s.currency))}</div>
+        </div>
+      `).join('');
+    }
+
+    async function loadDashboardData() {
       try {
         const r = await apiFetch('/api/dashboard/stats');
         const d = await r.json().catch(() => ({}));
         if (!r.ok || !d.success) throw new Error(d.message || ('加载失败 (HTTP ' + r.status + ')'));
-
-        const data = d.data;
-        const displayTz = data.timezone || undefined;
-
-        const schedulerStatusEl = document.getElementById('schedulerStatus');
-        if (schedulerStatusEl) {
-          const status = data.schedulerStatus;
-          if (!status) {
-            schedulerStatusEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🕐</div><div class="empty-state-text">暂无定时任务执行记录（等待下一次 Cron）</div></div>';
-          } else {
-            const sendResult = status.sendResult || {};
-            const statusTz = status.timezone || displayTz || 'UTC';
-            const runAtIso = status.lastRunAt || status.startedAt || status.finishedAt;
-            const runAt = runAtIso ? formatDateTime(runAtIso, statusTz) : '未知';
-            const configuredHours = Array.isArray(status.configuredHours) && status.configuredHours.length > 0
-              ? status.configuredHours.join(', ')
-              : '全部时段';
-            const isSent = status.sent === true || Number(status.sentCount) > 0;
-            const sentBadge = isSent
-              ? '<span class="px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-700">本次有发送</span>'
-              : status.status === 'error'
-                ? '<span class="px-2 py-1 rounded text-xs font-medium bg-red-100 text-red-700">发送失败</span>'
-                : status.status === 'skipped'
-                  ? '<span class="px-2 py-1 rounded text-xs font-medium bg-yellow-100 text-yellow-700">本次跳过</span>'
-                  : '<span class="px-2 py-1 rounded text-xs font-medium bg-yellow-100 text-yellow-700">本次未发送</span>';
-
-            schedulerStatusEl.innerHTML = `
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div class="bg-gray-50 rounded-md p-3">
-                  <div class="text-gray-500">最近执行时间</div>
-                  <div class="text-gray-900 font-medium mt-1">${escapeHtml(runAt)}</div>
-                </div>
-                <div class="bg-gray-50 rounded-md p-3">
-                  <div class="text-gray-500">状态</div>
-                  <div class="mt-1">${sentBadge}</div>
-                </div>
-                <div class="bg-gray-50 rounded-md p-3">
-                  <div class="text-gray-500">当前小时 / 配置时段（${escapeHtml(statusTz)}）</div>
-                  <div class="text-gray-900 font-medium mt-1">${escapeHtml(status.currentHour || '--')} / ${escapeHtml(configuredHours)}</div>
-                </div>
-                <div class="bg-gray-50 rounded-md p-3">
-                  <div class="text-gray-500">检查与命中</div>
-                  <div class="text-gray-900 font-medium mt-1">检查 ${Number(status.checkedSubscriptions ?? status.checkedCount) || 0} 条，命中 ${Number(status.expiringMatched ?? status.matchedCount) || 0} 条</div>
-                </div>
-                <div class="bg-gray-50 rounded-md p-3 md:col-span-2">
-                  <div class="text-gray-500">发送结果</div>
-                  <div class="text-gray-900 font-medium mt-1">尝试 ${Number(sendResult.attempted) || 0} 个渠道，成功 ${Number(sendResult.successCount) || 0}，失败 ${Number(sendResult.failedCount) || 0}，去重跳过 ${Number(status.dedupeSkipped ?? status.dedupedCount) || 0}</div>
-                  <div class="text-xs text-gray-500 mt-1">${escapeHtml(status.reason || '暂无详情')}</div>
-                </div>
-              </div>
-            `;
-          }
-        }
-
-        const schedulerHistory = Array.isArray(data.schedulerStatusHistory) ? data.schedulerStatusHistory : [];
-        const schedulerHistoryEl = document.getElementById('schedulerStatusHistory');
-        if (schedulerHistoryEl) {
-          if (schedulerHistory.length === 0) {
-            schedulerHistoryEl.innerHTML = '<div class="text-sm text-gray-500">暂无历史记录</div>';
-          } else {
-            schedulerHistoryEl.innerHTML = schedulerHistory.slice(0, 10).map(item => {
-              const itemTz = item.timezone || displayTz;
-              const when = formatDateTime(item.lastRunAt || item.startedAt || item.finishedAt, itemTz);
-              const isSent = item.sent === true || Number(item.sentCount) > 0;
-              const statusHtml = isSent
-                ? '<span class="px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700">已发送</span>'
-                : item.status === 'error'
-                  ? '<span class="px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-700">失败</span>'
-                  : item.status === 'skipped'
-                    ? '<span class="px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-700">已跳过</span>'
-                    : '<span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">未发送</span>';
-              const reason = escapeHtml(item.reason || '-');
-              return `<div class="py-2 border-b border-gray-100 last:border-b-0 text-sm"><div class="flex items-center flex-wrap gap-2 font-medium text-gray-800"><span>${escapeHtml(when)}</span>${statusHtml}</div><div class="text-xs text-gray-500 mt-1">${reason}</div></div>`;
-            }).join('');
-          }
-        }
-
-        const trendDir = ['up', 'down', 'flat'].includes(data.monthlyExpense.trendDirection)
-          ? data.monthlyExpense.trendDirection
-          : 'flat';
-        const trendIcon = trendDir === 'up' ? 'up' : trendDir === 'down' ? 'down' : 'right';
-        document.getElementById('statsGrid').innerHTML=`
-          <div class="stat-card">
-            <div class="stat-card-header">月度支出 (CNY)</div>
-            <div class="stat-card-value">¥${(Number(data.monthlyExpense.amount) || 0).toFixed(2)}</div>
-            <div class="stat-card-subtitle">本月折合支出（较上月）</div>
-            <div class="stat-card-trend ${trendDir}">
-              <i class="fas fa-arrow-${trendIcon}"></i>
-              ${Number(data.monthlyExpense.trend) || 0}%
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-header">年度支出 (CNY)</div>
-            <div class="stat-card-value">¥${(Number(data.yearlyExpense.amount) || 0).toFixed(2)}</div>
-            <div class="stat-card-subtitle">月均支出: ¥${(Number(data.yearlyExpense.monthlyAverage) || 0).toFixed(2)}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-header">活跃订阅</div>
-            <div class="stat-card-value">${Number(data.activeSubscriptions.active) || 0}</div>
-            <div class="stat-card-subtitle">总订阅数: ${Number(data.activeSubscriptions.total) || 0}</div>
-            ${data.activeSubscriptions.expiringSoon>0?`<div class="stat-card-trend down"><i class="fas fa-exclamation-circle"></i>${Number(data.activeSubscriptions.expiringSoon) || 0} 即将到期</div>`:''}
-          </div>
-        `;
-
-        const rp = document.getElementById('recentPayments');
-        rp.innerHTML = data.recentPayments.length === 0 ? '<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-text">过去7天内没有支付记录</div></div>' :
-        data.recentPayments.map(s => `
-          <div class="list-item">
-            <div class="list-item-content">
-              <div class="list-item-name">${escapeHtml(s.name)}</div>
-              <div class="list-item-meta">
-                <span><i class="fas fa-calendar"></i> ${escapeHtml(formatDateOnly(s.paymentDate, displayTz))}</span>
-                ${s.customType ? `<span class="list-item-badge">${escapeHtml(s.customType)}</span>` : ''}
-              </div>
-            </div>
-            <div class="list-item-amount">${escapeHtml(getSymbol(s.currency))}${(Number(s.amount) || 0).toFixed(2)}</div>
-          </div>
-        `).join('');
-
-        const ur = document.getElementById('upcomingRenewals');
-        ur.innerHTML = data.upcomingRenewals.length === 0 ? '<div class="empty-state"><div class="empty-state-icon">✅</div><div class="empty-state-text">未来7天内没有即将续费的订阅</div></div>' :
-        data.upcomingRenewals.map(s => {
-          const days = Number(s.daysUntilRenewal) || 0;
-          const daysText = days <= 0 ? '今天到期' : `${days} 天后`;
-          return `
-          <div class="list-item">
-            <div class="list-item-content">
-              <div class="list-item-name">${escapeHtml(s.name)}</div>
-              <div class="list-item-meta">
-                <span><i class="fas fa-clock"></i> ${escapeHtml(formatDateOnly(s.renewalDate, displayTz))}</span>
-                <span style="color:#f59e0b;font-weight:600">${escapeHtml(daysText)}</span>
-                ${s.customType ? `<span class="list-item-badge">${escapeHtml(s.customType)}</span>` : ''}
-              </div>
-            </div>
-            <div class="list-item-amount">${escapeHtml(getSymbol(s.currency))}${(Number(s.amount) || 0).toFixed(2)}</div>
-          </div>
-        `;
-        }).join('');
-
-        const et = document.getElementById('expenseByType');
-        et.innerHTML = data.expenseByType.length === 0 ? '<div class="empty-state"><div class="empty-state-icon">📊</div><div class="empty-state-text">暂无支出数据</div></div>' :
-        data.expenseByType.map((item, i) => {
-          const pct = Math.max(0, Math.min(100, Number(item.percentage) || 0));
-          return `
-          <div class="ranking-item">
-            <div class="ranking-item-header">
-              <div class="ranking-item-name">${escapeHtml(item.type)}</div>
-              <div class="ranking-item-value">
-                <span class="ranking-item-amount">¥${(Number(item.amount) || 0).toFixed(2)}</span>
-                <span class="ranking-item-percentage">${pct}%</span>
-              </div>
-            </div>
-            <div class="ranking-progress">
-              <div class="ranking-progress-bar color-${(i%5)+1}" style="width:${pct}%"></div>
-            </div>
-          </div>
-        `;
-        }).join('');
-
-        const ec = document.getElementById('expenseByCategory');
-        ec.innerHTML = data.expenseByCategory.length === 0 ? '<div class="empty-state"><div class="empty-state-icon">📂</div><div class="empty-state-text">暂无支出数据</div></div>' :
-        data.expenseByCategory.map((item, i) => {
-          const pct = Math.max(0, Math.min(100, Number(item.percentage) || 0));
-          return `
-          <div class="ranking-item">
-            <div class="ranking-item-header">
-              <div class="ranking-item-name">${escapeHtml(item.category)}</div>
-              <div class="ranking-item-value">
-                <span class="ranking-item-amount">¥${(Number(item.amount) || 0).toFixed(2)}</span>
-                <span class="ranking-item-percentage">${pct}%</span>
-              </div>
-            </div>
-            <div class="ranking-progress">
-              <div class="ranking-progress-bar color-${(i%5)+1}" style="width:${pct}%"></div>
-            </div>
-          </div>
-        `;
-        }).join('');
-      } catch(e) {
+        dashboardState = d.data;
+        renderSchedulerPill(dashboardState);
+        renderStats(dashboardState);
+        renderUpcomingRenewals(dashboardState);
+        renderCalendar(dashboardState);
+        renderBreakdown(dashboardState);
+        renderRecentPayments(dashboardState);
+      } catch (e) {
         if (e && e.message === 'AUTH_EXPIRED') return;
         console.error('加载仪表盘数据失败:', e);
         const safeMsg = escapeHtml((e && e.message) || '网络错误');
         document.getElementById('statsGrid').innerHTML =
-          '<div class="empty-state md:col-span-3"><div class="empty-state-icon">❌</div><div class="empty-state-text">加载失败: ' + safeMsg + '</div><button onclick="manualRefresh()" class="mt-3 text-sm text-indigo-600 hover:text-indigo-800 px-3 py-1 rounded border border-indigo-200 hover:bg-indigo-50"><i class="fas fa-redo mr-1"></i>重试</button></div>';
-        ['schedulerStatus', 'recentPayments', 'upcomingRenewals', 'schedulerStatusHistory', 'expenseByType', 'expenseByCategory'].forEach(id => {
-          const el = document.getElementById(id);
-          if (el && el.querySelector('.loading-skeleton')) {
-            el.innerHTML = '<div class="text-sm text-gray-500 text-center py-4">数据加载失败，请点击上方重试</div>';
-          }
-        });
+          `<div class="ui-card empty-state sm:col-span-2 lg:col-span-4"><div class="empty-state-icon"><i class="fas fa-exclamation-triangle text-red-500"></i></div><div class="empty-state-text">加载失败: ${safeMsg}</div><button type="button" onclick="manualRefresh()" class="mt-3 btn-outline text-xs px-3 py-1.5"><i class="fas fa-redo mr-1"></i>重试</button></div>`;
       }
     }
 
-    // 手动刷新
     async function manualRefresh() {
       const btn = document.getElementById('refreshBtn');
       if (!btn || btn.disabled) return;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>刷新中';
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>刷新中';
       btn.disabled = true;
       try {
         await loadDashboardData();
       } finally {
-        btn.innerHTML = '<i class="fas fa-sync-alt mr-1"></i>刷新';
+        btn.innerHTML = '<i class="fas fa-sync-alt mr-1.5"></i>刷新';
         btn.disabled = false;
       }
     }
     window.manualRefresh = manualRefresh;
 
-    // 初始化时间显示和数据加载
+    document.querySelectorAll('[data-renewal-window]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        renewalWindow = Number(btn.dataset.renewalWindow) === 30 ? 30 : 7;
+        document.querySelectorAll('[data-renewal-window]').forEach(b => b.classList.toggle('active', b === btn));
+        if (dashboardState) renderUpcomingRenewals(dashboardState);
+      });
+    });
+
+    document.querySelectorAll('[data-breakdown-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        breakdownMode = btn.dataset.breakdownMode === 'actual' ? 'actual' : 'recurring';
+        document.querySelectorAll('[data-breakdown-mode]').forEach(b => b.classList.toggle('active', b === btn));
+        if (dashboardState) renderBreakdown(dashboardState);
+      });
+    });
+
+    document.getElementById('calPrevBtn').addEventListener('click', () => {
+      calMonth--;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (dashboardState) renderCalendar(dashboardState);
+    });
+    document.getElementById('calNextBtn').addEventListener('click', () => {
+      calMonth++;
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      if (dashboardState) renderCalendar(dashboardState);
+    });
+    document.getElementById('calTodayBtn').addEventListener('click', () => {
+      const tz = (dashboardState && dashboardState.timezone) || 'UTC';
+      const todayKey = formatDateKeyInTz(new Date().toISOString(), tz);
+      if (todayKey) {
+        const [ty, tm] = todayKey.split('-').map(Number);
+        calYear = ty;
+        calMonth = tm - 1;
+        calSelectedKey = todayKey;
+      }
+      if (dashboardState) renderCalendar(dashboardState);
+    });
+
     showSystemTime();
     loadDashboardData();
 
-    // 自动刷新：页面可见时每 60 秒刷新，不可见时暂停（防止重复创建定时器）
     let refreshTimer = null;
     function startRefreshTimer() {
-      if (refreshTimer) {
-        clearInterval(refreshTimer);
-        refreshTimer = null;
-      }
-      if (!document.hidden) {
-        refreshTimer = setInterval(loadDashboardData, 60000);
-      }
+      if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+      if (!document.hidden) refreshTimer = setInterval(loadDashboardData, 60000);
     }
     startRefreshTimer();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        if (refreshTimer) {
-          clearInterval(refreshTimer);
-          refreshTimer = null;
-        }
+        if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
       } else {
         loadDashboardData();
         startRefreshTimer();
       }
     });
-
-    // --- 移动端菜单控制脚本 ---
-    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-    const mobileMenu = document.getElementById('mobile-menu');
-    
-    if (mobileMenuBtn && mobileMenu) {
-      const syncMobileMenuState = () => {
-        const icon = mobileMenuBtn.querySelector('i');
-        const isHidden = mobileMenu.classList.contains('hidden');
-        mobileMenuBtn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
-        if (icon) {
-          icon.classList.toggle('fa-bars', isHidden);
-          icon.classList.toggle('fa-times', !isHidden);
-        }
-      };
-
-      mobileMenuBtn.addEventListener('click', () => {
-        mobileMenu.classList.toggle('hidden');
-        syncMobileMenuState();
-      });
-
-      mobileMenu.querySelectorAll('a').forEach(link => {
-        link.addEventListener('click', () => {
-          mobileMenu.classList.add('hidden');
-          syncMobileMenuState();
-        });
-      });
-
-      document.addEventListener('click', (event) => {
-        if (mobileMenu.classList.contains('hidden')) return;
-        if (!mobileMenu.contains(event.target) && !mobileMenuBtn.contains(event.target)) {
-          mobileMenu.classList.add('hidden');
-          syncMobileMenuState();
-        }
-      });
-
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !mobileMenu.classList.contains('hidden')) {
-          mobileMenu.classList.add('hidden');
-          syncMobileMenuState();
-        }
-      });
-
-      syncMobileMenuState();
-    }
   </script>
 </body>
 </html>

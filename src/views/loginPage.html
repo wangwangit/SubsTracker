@@ -1,78 +1,133 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>订阅管理系统</title>
+  <title>登录 - SubsTracker</title>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
-  ${themeResources}  <style>
-    .login-container {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  ${themeResources}
+  <style>
+    .login-canvas {
       min-height: 100vh;
+      background-color: #F5F5F7;
+      position: relative;
     }
-    .login-box {
-      backdrop-filter: blur(8px);
-      background-color: rgba(255, 255, 255, 0.9);
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    html.dark .login-canvas {
+      background-color: #111113;
     }
-    .input-field {
-      transition: all 0.3s;
-      border: 1px solid #e2e8f0;
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+      padding: 40px 34px 34px;
+      border-radius: 22px;
+      background-color: #FFFFFF;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.045);
     }
-    .input-field:focus {
-      border-color: #667eea;
-      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.25);
+    html.dark .login-card {
+      background-color: #1C1C1E;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
     }
-    html.dark .login-container {
-      background: linear-gradient(135deg, #3b4cc4 0%, #4a2b6b 100%);
+    .login-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      background-color: #1D1D1F;
+      color: #FFFFFF;
+      margin-bottom: 18px;
     }
-    html.dark .login-box {
-      background-color: rgba(17, 24, 39, 0.95);
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    html.dark .login-mark {
+      background-color: #F5F5F7;
+      color: #111113;
     }
-    html.dark .login-box .text-gray-800 { color: #f3f4f6; }
-    html.dark .login-box .text-gray-600,
-    html.dark .login-box .text-gray-700 { color: #cbd5e1; }
-    html.dark .login-box .text-yellow-700 { color: #fcd34d; }
+    .login-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 11px;
+      font-size: 0.9375rem;
+      background-color: #F2F2F7;
+      border: 1px solid transparent;
+      color: #1D1D1F;
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .login-input:focus {
+      outline: none;
+      background-color: #FFFFFF;
+      border-color: #0071E3;
+      box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.16);
+    }
+    html.dark .login-input {
+      background-color: #2C2C2E !important;
+      border-color: transparent !important;
+      color: #F5F5F7 !important;
+    }
+    html.dark .login-input:focus {
+      background-color: #1C1C1E !important;
+      border-color: #0A84FF !important;
+      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.28) !important;
+    }
+    .login-submit {
+      width: 100%;
+      height: 44px;
+      border-radius: 11px;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: #FFFFFF;
+      background-color: #0071E3;
+      transition: background-color 0.15s ease, transform 0.08s ease;
+      cursor: pointer;
+    }
+    .login-submit:hover { background-color: #0077ED; }
+    .login-submit:active { transform: scale(0.985); }
+    html.dark .login-submit { background-color: #0A84FF; }
+    html.dark .login-submit:hover { background-color: #409CFF; }
+    .theme-corner {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+    }
   </style>
 </head>
-<body class="login-container flex items-center justify-center px-4">
-  <div class="login-box p-6 sm:p-8 rounded-xl w-full max-w-md">
+<body class="login-canvas flex items-center justify-center px-4">
+  <button id="quickThemeToggle" type="button" title="切换浅色/暗黑模式" aria-label="切换浅色/暗黑模式" class="nav-icon-btn theme-corner">
+    <i class="fas fa-moon text-sm"></i>
+  </button>
+
+  <main class="login-card">
     <div class="text-center mb-8">
-      <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-calendar-check mr-2"></i>订阅管理系统</h1>
-      <p class="text-gray-600 mt-2">登录管理您的订阅提醒</p>
+      <div class="login-mark">
+        <i class="fas fa-calendar-check text-lg"></i>
+      </div>
+      <h1 class="text-2xl font-semibold text-gray-900" style="letter-spacing: -0.025em;">SubsTracker</h1>
+      <p class="text-sm text-gray-500 mt-1.5">个人订阅与到期提醒</p>
     </div>
-    
-    <form id="loginForm" class="space-y-6">
+
+    <form id="loginForm" class="space-y-4">
       <div>
-        <label for="username" class="block text-sm font-medium text-gray-700 mb-1">
-          <i class="fas fa-user mr-2"></i>用户名
-        </label>
-        <input type="text" id="username" name="username" autocomplete="username" required
-          class="input-field w-full px-4 py-3 rounded-lg text-gray-700 focus:outline-none">
+        <label for="username" class="block text-xs font-medium text-gray-600 mb-1.5">用户名</label>
+        <input type="text" id="username" name="username" autocomplete="username" placeholder="admin" required class="login-input">
       </div>
-      
+
       <div>
-        <label for="password" class="block text-sm font-medium text-gray-700 mb-1">
-          <i class="fas fa-lock mr-2"></i>密码
-        </label>
-        <input type="password" id="password" name="password" autocomplete="current-password" required
-          class="input-field w-full px-4 py-3 rounded-lg text-gray-700 focus:outline-none">
+        <label for="password" class="block text-xs font-medium text-gray-600 mb-1.5">密码</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" placeholder="输入管理员密码" required class="login-input">
       </div>
-      
-      <button type="submit" 
-        class="btn-primary w-full py-3 rounded-lg text-white font-medium focus:outline-none">
-        <i class="fas fa-sign-in-alt mr-2"></i>登录
-      </button>
-      
-      <div id="errorMsg" class="text-red-500 text-center text-sm min-h-5" role="alert"></div>
-      <p class="text-xs text-yellow-700 text-center mt-3 leading-relaxed">
-        若仍使用默认账号 <code>admin</code> / <code>password</code>，登录后请立即在「系统配置」修改密码。
-      </p>
+
+      <div class="pt-2">
+        <button type="submit" class="login-submit focus:outline-none">登录</button>
+      </div>
+
+      <div id="errorMsg" class="text-red-600 text-center text-xs" style="min-height: 1.25rem;" role="alert"></div>
     </form>
-  </div>
+
+    <p class="text-xs text-gray-500 text-center mt-5 leading-relaxed">
+      首次部署默认账号 <code>admin</code> / <code>password</code>，登录后请在系统配置修改密码。
+    </p>
+  </main>
 
   <script>
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -81,30 +136,28 @@
       const password = document.getElementById('password').value;
       const errorEl = document.getElementById('errorMsg');
       errorEl.textContent = '';
-      
+
       const button = e.target.querySelector('button[type="submit"]');
       const originalContent = button.innerHTML;
-      button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>登录中...';
+      button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>正在登录…';
       button.disabled = true;
-      
+
       try {
         const response = await fetch('/api/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username, password })
         });
-        
         const result = await response.json().catch(() => ({}));
-        
         if (response.ok && result.success) {
-          window.location.href = '/admin';
+          window.location.href = '/admin/dashboard';
         } else {
           errorEl.textContent = result.message || ('登录失败 (HTTP ' + response.status + ')');
           button.innerHTML = originalContent;
           button.disabled = false;
         }
       } catch (error) {
-        errorEl.textContent = '发生错误，请稍后再试';
+        errorEl.textContent = '网络请求失败，请稍后重试';
         button.innerHTML = originalContent;
         button.disabled = false;
       }
