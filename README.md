@@ -130,7 +130,7 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 | Bark | Device Key；自建可填 Server |
 | 企业微信 | 群机器人 Webhook |
 | ntfy | Server（默认 ntfy.sh）+ Topic；可选 Token |
-| 喵Push | 支持一键授权，无需额外准备 |
+| 喵Push | 推送密钥（以 `mp` 开头） |
 | WPUSH | API Key；可选 Channel / Topic 编码 |
 | Gotify | Server URL + Application Token |
 | Server酱 / PushPlus | SendKey / Token |
