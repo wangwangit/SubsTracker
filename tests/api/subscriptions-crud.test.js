@@ -283,4 +283,44 @@ describe('订阅 CRUD', () => {
     expect(badDel.status).toBe(404);
     expect(await subRepo.getById(env, subscription.id)).not.toBeNull();
   });
+
+  it('可选管理链接 url 仅接受 http/https，拒绝 javascript:', async () => {
+    const cookie = await loginCookie();
+    const bad = await app.request('/api/subscriptions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'BadUrl',
+        expiryDate: '2026-12-01',
+        url: 'javascript:alert(1)'
+      })
+    }, env);
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).success).toBe(false);
+
+    const ok = await app.request('/api/subscriptions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'GoodUrl',
+        expiryDate: '2026-12-01',
+        url: 'https://example.com/billing'
+      })
+    }, env);
+    expect(ok.status).toBe(201);
+    const { subscription } = await ok.json();
+    expect(subscription.url).toBe('https://example.com/billing');
+
+    const cleared = await app.request(`/api/subscriptions/${subscription.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'GoodUrl',
+        expiryDate: '2026-12-01',
+        url: ''
+      })
+    }, env);
+    expect(cleared.status).toBe(200);
+    expect((await subRepo.getById(env, subscription.id)).url).toBe('');
+  });
 });

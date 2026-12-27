@@ -55,9 +55,13 @@ describe('全部视图内联脚本语法校验', () => {
       }
     });
 
-    it(`${name} 已注入主题资源且未残留 \${themeResources} 占位符`, () => {
+    it(`${name} 已注入主题资源与公共导航栏且未残留模板占位符`, () => {
       expect(html).not.toContain('${themeResources}');
+      expect(html).not.toContain('${navbar}');
       expect(html).toContain('html.dark body.bg-gray-100');
+      if (name !== 'loginPage') {
+        expect(html).toContain('id="quickThemeToggle"');
+      }
     });
   });
 });
@@ -75,15 +79,21 @@ describe('configPage 回归检查', () => {
     expect(configPage).toContain('escapeHtml(hours.join');
   });
 
-  it('已移除 30 秒轮询 /api/config 的死代码', () => {
+  it('已移除 30 秒轮询 /api/config 的死代码，并包含统计币种、日历订阅与小时点选', () => {
     expect(configPage).not.toContain('timezoneCheckTimer');
+    expect(configPage).toContain('id="displayCurrency"');
+    expect(configPage).toContain('id="calendarToken"');
+    expect(configPage).toContain('id="hourPickerGrid"');
+    expect(configPage).toContain('id="channelAccordion"');
   });
 });
 
 describe('notifyLogsPage 回归检查', () => {
-  it('渠道筛选器包含全部 11 个渠道（含 ntfy 与 wpush）', () => {
+  it('渠道筛选器包含全部 11 个渠道（含 ntfy 与 wpush）且承接定时任务诊断区', () => {
     expect(notifyLogsPage).toContain('<option value="ntfy">ntfy</option>');
     expect(notifyLogsPage).toContain('<option value="wpush">WPUSH</option>');
+    expect(notifyLogsPage).toContain('id="scheduler"');
+    expect(notifyLogsPage).toContain('id="latestSchedulerStatus"');
   });
 
   it('包含 XSS 转义、请求竞态保护与截断提示', () => {
@@ -162,5 +172,9 @@ describe('adminPage 回归检查', () => {
     expect(adminPage).not.toContain('colspan="6"');
     expect(adminPage).not.toMatch(/(?<![-\w])(?:min-w-\[|h-\[|text-orange-|shrink-0)\b/);
     expect(adminPage).not.toContain('// 美元');
+    expect(adminPage).toContain('id="subscriptionUrl"');
+    expect(adminPage).toContain('id="exportCsvBtn"');
+    expect(adminPage).toContain('id="sortOrder"');
+    expect(adminPage).toContain('id="onboardingBanner"');
   });
 });

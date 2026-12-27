@@ -9,6 +9,10 @@ import { generateJWT, verifyJWT } from '../../src/core/auth.js';
 import {
   FALLBACK_RATES,
   convertToCNY,
+  convertCurrency,
+  calculateRecurringExpense,
+  getRecurringExpenseByType,
+  getRecurringExpenseByCategory,
   getDynamicRates,
   getUpcomingRenewals,
   getExpenseByCategory,
@@ -170,6 +174,41 @@ describe('支出与即将续费边界', () => {
     expect(byCat).toHaveLength(1);
     expect(byCat[0].category).toBe('未分类');
     expect(byCat[0].percentage).toBe(100);
+  });
+});
+
+describe('convertCurrency 与固定周期折算', () => {
+  const rates = { CNY: 1, USD: 0.14, EUR: 0.125 };
+
+  it('同币种原样返回，跨币种通过 CNY 桥接换算', () => {
+    expect(convertCurrency(10, 'USD', 'USD', rates)).toBe(10);
+    expect(convertCurrency(14, 'USD', 'CNY', rates)).toBeCloseTo(100, 4);
+    expect(convertCurrency(100, 'CNY', 'EUR', rates)).toBeCloseTo(12.5, 4);
+    expect(convertCurrency(14, 'USD', 'EUR', rates)).toBeCloseTo(12.5, 4);
+  });
+
+  it('活跃订阅折合月均/年化并排除停用与无金额项', () => {
+    const subs = [
+      { id: '1', isActive: true, amount: 120, currency: 'CNY', periodValue: 1, periodUnit: 'year', customType: '云服务', category: '工作/开发' },
+      { id: '2', isActive: true, amount: 14, currency: 'USD', periodValue: 1, periodUnit: 'month', customType: '流媒体', category: '娱乐' },
+      { id: '3', isActive: false, amount: 999, currency: 'CNY', periodValue: 1, periodUnit: 'month', customType: '停用' },
+      { id: '4', isActive: true, amount: null, currency: 'CNY', periodValue: 1, periodUnit: 'month', customType: '免费' }
+    ];
+    const rec = calculateRecurringExpense(subs, 'CNY', rates);
+    expect(rec.activePricedCount).toBe(2);
+    expect(rec.monthly).toBeCloseTo(110, 4);
+    expect(rec.yearly).toBeCloseTo(1320, 4);
+
+    const byType = getRecurringExpenseByType(subs, 'CNY', rates);
+    expect(byType[0].type).toBe('流媒体');
+    expect(byType[0].amount).toBeCloseTo(1200, 4);
+    expect(byType[1].type).toBe('云服务');
+    expect(byType[1].amount).toBeCloseTo(120, 4);
+
+    const byCat = getRecurringExpenseByCategory(subs, 'CNY', rates);
+    expect(byCat[0].category).toBe('娱乐');
+    expect(byCat.find((x) => x.category === '工作')?.amount).toBeCloseTo(60, 4);
+    expect(byCat.find((x) => x.category === '开发')?.amount).toBeCloseTo(60, 4);
   });
 });
 
