@@ -11,6 +11,10 @@
 import { getAllSubscriptions } from '../../data/subscriptions.js';
 import {
   getDynamicRates,
+  convertCurrency,
+  calculateRecurringExpense,
+  getRecurringExpenseByType,
+  getRecurringExpenseByCategory,
   calculateMonthlyExpense,
   calculateYearlyExpense,
   getRecentPayments,
@@ -18,6 +22,7 @@ import {
   getExpenseByType,
   getExpenseByCategory
 } from '../../core/currency.js';
+import { CURRENCY_SYMBOLS } from '../../core/currency-format.js';
 import { getCurrentTimeInTimezone, getDaysBetween } from '../../core/time.js';
 import * as schedulerLogsRepo from '../../data/scheduler-logs.repo.js';
 
@@ -101,13 +106,26 @@ async function handleDashboardStats(env, config) {
       console.error('读取调度日志失败:', error);
     }
 
+    const rawDisplayCurrency = String((config && config.DISPLAY_CURRENCY) || 'CNY').trim().toUpperCase();
+    const displayCurrency = Object.prototype.hasOwnProperty.call(CURRENCY_SYMBOLS, rawDisplayCurrency)
+      ? rawDisplayCurrency
+      : 'CNY';
+
     const rates = await getDynamicRates(env);
-    const monthlyExpense = calculateMonthlyExpense(subscriptions, timezone, rates);
-    const yearlyExpense = calculateYearlyExpense(subscriptions, timezone, rates);
+    const recurringExpense = calculateRecurringExpense(subscriptions, displayCurrency, rates);
+    const recurringByType = getRecurringExpenseByType(subscriptions, displayCurrency, rates);
+    const recurringByCategory = getRecurringExpenseByCategory(subscriptions, displayCurrency, rates);
+    const monthlyExpense = calculateMonthlyExpense(subscriptions, timezone, rates, displayCurrency);
+    const yearlyExpense = calculateYearlyExpense(subscriptions, timezone, rates, displayCurrency);
     const recentPayments = getRecentPayments(subscriptions, timezone);
-    const upcomingRenewals = getUpcomingRenewals(subscriptions, timezone);
-    const expenseByType = getExpenseByType(subscriptions, timezone, rates);
-    const expenseByCategory = getExpenseByCategory(subscriptions, timezone, rates);
+    const upcomingRenewals = getUpcomingRenewals(subscriptions, timezone, 7);
+    const upcomingRenewals30 = getUpcomingRenewals(subscriptions, timezone, 30);
+    const upcoming30Total = upcomingRenewals30.reduce(
+      (sum, item) => sum + convertCurrency(item.amount, item.currency, displayCurrency, rates),
+      0
+    );
+    const expenseByType = getExpenseByType(subscriptions, timezone, rates, displayCurrency);
+    const expenseByCategory = getExpenseByCategory(subscriptions, timezone, rates, displayCurrency);
 
     const activeSubscriptions = subscriptions.filter((s) => s.isActive);
     const now = getCurrentTimeInTimezone(timezone);
@@ -119,10 +137,30 @@ async function handleDashboardStats(env, config) {
       return days >= 0 && days <= 7;
     }).length;
 
+    const calendarSubscriptions = activeSubscriptions
+      .filter((s) => s && s.expiryDate && !Number.isNaN(new Date(s.expiryDate).getTime()))
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        expiryDate: s.expiryDate,
+        amount: s.amount || 0,
+        currency: s.currency || 'CNY',
+        autoRenew: s.autoRenew !== false,
+        customType: s.customType || '',
+        periodValue: s.periodValue || 1,
+        periodUnit: s.periodUnit || 'month',
+        url: s.url || ''
+      }));
+
     return new Response(
       JSON.stringify({
         success: true,
         data: {
+          displayCurrency,
+          rates,
+          recurringExpense,
+          recurringByType,
+          recurringByCategory,
           monthlyExpense,
           yearlyExpense,
           activeSubscriptions: {
@@ -132,6 +170,9 @@ async function handleDashboardStats(env, config) {
           },
           recentPayments,
           upcomingRenewals,
+          upcomingRenewals30,
+          upcoming30Total,
+          calendarSubscriptions,
           expenseByType,
           expenseByCategory,
           schedulerStatus,

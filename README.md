@@ -228,7 +228,8 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 
 ### 订阅
 
-- 增删改查、启用/停用、克隆、筛选  
+- 增删改查、启用/停用、克隆、筛选、排序与 CSV 导出  
+- 可选「管理/官网链接」（直达续费或退订页）  
 - 多规则提醒、农历周期、自动/手动续订、支付历史  
 - 季/半年快捷、公历月末选项  
 
@@ -236,15 +237,17 @@ Cloudflare Dashboard → **Workers & Pages → KV** → 打开 `SUBSCRIPTIONS_KV
 
 Telegram · NotifyX · Webhook · 企业微信 · Resend 邮件 · Bark · Gotify · Server酱 · PushPlus · ntfy · **WPUSH** · 喵Push
 
-### 可观测
+> **通知渠道准入说明**：为保持项目克制与易维护，SubsTracker 不再新增同质化推送壳、仅发送固定盲盒文案的渠道、需要加载外部第三方前端 SDK 的授权流程，或包含推广追踪参数的链接。长尾推送需求建议优先使用内置 **Webhook** 渠道接入。
 
-- `/admin/notify-logs`：发送成功/失败明细  
-- 调度日志：命中/去重/跳过原因  
+### 日历与可观测
+
+- 只读 **iCal (`.ics`)** 日历订阅源（`GET /api/calendar/{token}.ics`，在系统配置「外部集成」生成令牌）
+- `/admin/notify-logs`：定时任务诊断状态 + 发送成功/失败明细  
 - `/debug`：时区与通知窗口诊断（需登录）  
 
 ### 财务
 
-多币种、仪表盘支出统计（依赖支付记录与汇率；汇率接口失败时有兜底）
+多币种与自选**主统计币种**、仪表盘折合月均/年化固定开销 + 续费月历 + 实付流水双口径（汇率接口失败时有缓存及兜底）
 
 ---
 

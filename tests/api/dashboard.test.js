@@ -124,7 +124,7 @@ describe('GET /api/dashboard/stats (#210)', () => {
     expect(schedulerStatusHistory[1].status).toBe('skipped');
   });
 
-  it('到期当天 00:01 后仍计入 expiringSoon 与 upcomingRenewals', async () => {
+  it('到期当天 00:01 后仍计入 expiringSoon 与 upcomingRenewals，并返回折合固定开销与月历字段', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-10T02:00:00.000Z')); // 北京时间 10:00
     const cookie = await loginCookie();
@@ -133,25 +133,50 @@ describe('GET /api/dashboard/stats (#210)', () => {
       id: 'today-sub',
       name: '今日到期订阅',
       isActive: true,
+      autoRenew: false,
       expiryDate: '2026-10-09T16:00:00.000Z', // 北京时间 2026-10-10 00:00
+      periodValue: 1,
+      periodUnit: 'month',
       amount: 10,
+      currency: 'CNY',
+      url: 'https://example.com/manage'
+    });
+    await subRepo.save(env, {
+      id: 'day-20-sub',
+      name: '20天后年付',
+      isActive: true,
+      autoRenew: true,
+      expiryDate: '2026-10-30T00:00:00.000Z',
+      periodValue: 1,
+      periodUnit: 'year',
+      amount: 120,
       currency: 'CNY'
     });
 
     const res = await app.request('/api/dashboard/stats', { headers: { Cookie: cookie } }, env);
     const body = await res.json();
+    expect(body.data.displayCurrency).toBe('CNY');
     expect(body.data.activeSubscriptions.expiringSoon).toBe(1);
     expect(body.data.upcomingRenewals).toHaveLength(1);
     expect(body.data.upcomingRenewals[0].daysUntilRenewal).toBe(0);
+    expect(body.data.upcomingRenewals[0].autoRenew).toBe(false);
+    expect(body.data.upcomingRenewals[0].url).toBe('https://example.com/manage');
+    expect(body.data.upcomingRenewals30).toHaveLength(2);
+    expect(body.data.upcoming30Total).toBeCloseTo(130, 2);
+    expect(body.data.recurringExpense.monthly).toBeCloseTo(20, 2);
+    expect(body.data.recurringExpense.yearly).toBeCloseTo(240, 2);
+    expect(body.data.calendarSubscriptions).toHaveLength(2);
   });
 });
 
 describe('dashboardPage.html 模板回归检查', () => {
-  it('不再硬编码 (UTC) 时区标签，具备 HTML 转义与 startedAt/sentCount 兜底', () => {
+  it('不再硬编码 (UTC) 时区标签，具备转义、紧凑任务胶囊、月历与双视角分析', () => {
     expect(dashboardPageHtml).not.toContain('当前小时 / 配置时段（UTC）');
     expect(dashboardPageHtml).toContain('function escapeHtml(');
-    expect(dashboardPageHtml).toContain('item.lastRunAt || item.startedAt || item.finishedAt');
-    expect(dashboardPageHtml).toContain('Number(item.sentCount) > 0');
+    expect(dashboardPageHtml).toContain('id="schedulerPill"');
+    expect(dashboardPageHtml).toContain('id="calDaysGrid"');
+    expect(dashboardPageHtml).toContain('data-breakdown-mode="recurring"');
+    expect(dashboardPageHtml).toContain('expense-trend-up');
     expect(dashboardPageHtml).toContain('https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css');
   });
 });

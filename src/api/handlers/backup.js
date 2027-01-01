@@ -12,6 +12,7 @@
  */
 import { DEFAULT_CONFIG, getConfig, setConfig } from '../../data/config.js';
 import { isValidTimezone } from '../../core/time.js';
+import { CURRENCY_SYMBOLS } from '../../core/currency-format.js';
 import { sanitizeNotificationHours } from '../utils.js';
 import * as subRepo from '../../data/subscriptions.repo.js';
 import * as remindersRepo from '../../data/reminders.repo.js';
@@ -230,6 +231,16 @@ function mergeConfig(current, incoming, includeSecrets) {
       continue;
     }
 
+    if (key === 'DISPLAY_CURRENCY') {
+      if (typeof value === 'string') {
+        const code = value.trim().toUpperCase();
+        if (Object.prototype.hasOwnProperty.call(CURRENCY_SYMBOLS, code)) {
+          next.DISPLAY_CURRENCY = code;
+        }
+      }
+      continue;
+    }
+
     if (key === 'NOTIFICATION_HOURS') {
       next.NOTIFICATION_HOURS = sanitizeNotificationHours(value);
       continue;
@@ -290,7 +301,19 @@ export async function handleImportBackup(request, env) {
 
     // 先在内存中规范化提醒规则并同步 legacy 提醒字段，避免逐条回写引发大量 KV 子请求
     const subsToWrite = incomingSubs.map((sub) => {
-      const { reminderRules: inlineRules, reminderRulesSummary: _rs, ...rest } = sub;
+      const { reminderRules: inlineRules, reminderRulesSummary: _rs, ...rawRest } = sub;
+      let safeUrl = '';
+      if (typeof rawRest.url === 'string' && rawRest.url.trim()) {
+        try {
+          const parsedUrl = new URL(rawRest.url.trim());
+          if (parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:') {
+            safeUrl = parsedUrl.href;
+          }
+        } catch {
+          safeUrl = '';
+        }
+      }
+      const rest = { ...rawRest, url: safeUrl };
       let rules = Array.isArray(rulesMap[sub.id]) ? rulesMap[sub.id] : null;
       if (!rules && Array.isArray(inlineRules)) rules = inlineRules;
       if (rules !== null) {

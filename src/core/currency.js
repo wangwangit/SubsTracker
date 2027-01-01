@@ -82,7 +82,102 @@ function convertToCNY(amount, currency, rates) {
   return num / rate;
 }
 
-function calculateMonthlyExpense(subscriptions, timezone, rates) {
+function convertCurrency(amount, fromCurrency, toCurrency = 'CNY', rates) {
+  const num = Number(amount);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const from = String(fromCurrency || 'CNY').trim().toUpperCase();
+  const to = String(toCurrency || 'CNY').trim().toUpperCase();
+  if (from === to) return num;
+  const cny = convertToCNY(num, from, rates);
+  if (to === 'CNY') return cny;
+  const targetRate = rates && rates[to];
+  if (!Number.isFinite(targetRate) || targetRate <= 0) return cny;
+  return cny * targetRate;
+}
+
+function normalizeSubscriptionMonthlyCost(sub, displayCurrency = 'CNY', rates) {
+  if (!sub || sub.amount === null || sub.amount === undefined || sub.amount === '') return 0;
+  const num = Number(sub.amount);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const converted = convertCurrency(num, sub.currency || 'CNY', displayCurrency, rates);
+  const periodValue = Number(sub.periodValue);
+  const safeValue = Number.isFinite(periodValue) && periodValue > 0 ? periodValue : 1;
+  const periodUnit = sub.periodUnit || 'month';
+  if (periodUnit === 'day') return (converted * (365 / 12)) / safeValue;
+  if (periodUnit === 'year') return converted / (safeValue * 12);
+  return converted / safeValue;
+}
+
+function calculateRecurringExpense(subscriptions, displayCurrency = 'CNY', rates) {
+  let monthly = 0;
+  let activePricedCount = 0;
+  (subscriptions || []).forEach(sub => {
+    if (!sub || sub.isActive === false) return;
+    const cost = normalizeSubscriptionMonthlyCost(sub, displayCurrency, rates);
+    if (cost > 0) {
+      monthly += cost;
+      activePricedCount++;
+    }
+  });
+  return {
+    monthly,
+    yearly: monthly * 12,
+    activePricedCount
+  };
+}
+
+function getRecurringExpenseByType(subscriptions, displayCurrency = 'CNY', rates) {
+  const typeMap = {};
+  let total = 0;
+  (subscriptions || []).forEach(sub => {
+    if (!sub || sub.isActive === false) return;
+    const monthly = normalizeSubscriptionMonthlyCost(sub, displayCurrency, rates);
+    if (monthly <= 0) return;
+    const annual = monthly * 12;
+    const type = sub.customType || '未分类';
+    typeMap[type] = (typeMap[type] || 0) + annual;
+    total += annual;
+  });
+
+  return Object.entries(typeMap)
+    .map(([type, amount]) => ({
+      type,
+      amount,
+      monthlyAmount: amount / 12,
+      percentage: total > 0 ? Math.round((amount / total) * 100) : 0
+    }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
+function getRecurringExpenseByCategory(subscriptions, displayCurrency = 'CNY', rates) {
+  const categoryMap = {};
+  let total = 0;
+  (subscriptions || []).forEach(sub => {
+    if (!sub || sub.isActive === false) return;
+    const monthly = normalizeSubscriptionMonthlyCost(sub, displayCurrency, rates);
+    if (monthly <= 0) return;
+    const annual = monthly * 12;
+    const split = sub.category
+      ? String(sub.category).split(CATEGORY_SEPARATOR_REGEX).map(c => c.trim()).filter(Boolean)
+      : [];
+    const categories = split.length > 0 ? split : ['未分类'];
+    categories.forEach(category => {
+      categoryMap[category] = (categoryMap[category] || 0) + annual / categories.length;
+    });
+    total += annual;
+  });
+
+  return Object.entries(categoryMap)
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      monthlyAmount: amount / 12,
+      percentage: total > 0 ? Math.round((amount / total) * 100) : 0
+    }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
+function calculateMonthlyExpense(subscriptions, timezone, rates, displayCurrency = 'CNY') {
   const now = getCurrentTimeInTimezone(timezone);
   const parts = getTimezoneDateParts(now, timezone);
   const currentYear = parts.year;
@@ -97,7 +192,7 @@ function calculateMonthlyExpense(subscriptions, timezone, rates) {
       if (Number.isNaN(paymentDate.getTime())) return;
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === currentYear && paymentParts.month === currentMonth) {
-        amount += convertToCNY(payment.amount, payment.currency || sub.currency, rates);
+        amount += convertCurrency(payment.amount, payment.currency || sub.currency, displayCurrency, rates);
       }
     });
   });
@@ -113,7 +208,7 @@ function calculateMonthlyExpense(subscriptions, timezone, rates) {
       if (Number.isNaN(paymentDate.getTime())) return;
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === lastMonthYear && paymentParts.month === lastMonth) {
-        lastMonthAmount += convertToCNY(payment.amount, payment.currency || sub.currency, rates);
+        lastMonthAmount += convertCurrency(payment.amount, payment.currency || sub.currency, displayCurrency, rates);
       }
     });
   });
@@ -131,7 +226,7 @@ function calculateMonthlyExpense(subscriptions, timezone, rates) {
   return { amount, trend: Math.abs(trend), trendDirection };
 }
 
-function calculateYearlyExpense(subscriptions, timezone, rates) {
+function calculateYearlyExpense(subscriptions, timezone, rates, displayCurrency = 'CNY') {
   const now = getCurrentTimeInTimezone(timezone);
   const parts = getTimezoneDateParts(now, timezone);
   const currentYear = parts.year;
@@ -145,7 +240,7 @@ function calculateYearlyExpense(subscriptions, timezone, rates) {
       if (Number.isNaN(paymentDate.getTime())) return;
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === currentYear) {
-        amount += convertToCNY(payment.amount, payment.currency || sub.currency, rates);
+        amount += convertCurrency(payment.amount, payment.currency || sub.currency, displayCurrency, rates);
       }
     });
   });
@@ -166,6 +261,7 @@ function getRecentPayments(subscriptions, timezone) {
       if (Number.isNaN(paymentDate.getTime())) return;
       if (paymentDate >= sevenDaysAgo && paymentDate <= now) {
         recentPayments.push({
+          id: sub.id,
           name: sub.name,
           amount: payment.amount,
           currency: payment.currency || sub.currency || 'CNY',
@@ -179,7 +275,7 @@ function getRecentPayments(subscriptions, timezone) {
   return recentPayments.sort((a, b) => new Date(b.paymentDate) - new Date(a.paymentDate));
 }
 
-function getUpcomingRenewals(subscriptions, timezone) {
+function getUpcomingRenewals(subscriptions, timezone, windowDays = 7) {
   const now = getCurrentTimeInTimezone(timezone);
   return subscriptions
     .filter(sub => {
@@ -187,24 +283,29 @@ function getUpcomingRenewals(subscriptions, timezone) {
       const renewalDate = new Date(sub.expiryDate);
       if (Number.isNaN(renewalDate.getTime())) return false;
       const days = getDaysBetween(now, renewalDate, timezone);
-      return days >= 0 && days <= 7;
+      return days >= 0 && days <= windowDays;
     })
     .map(sub => {
       const renewalDate = new Date(sub.expiryDate);
       const daysUntilRenewal = getDaysBetween(now, renewalDate, timezone);
       return {
+        id: sub.id,
         name: sub.name,
         amount: sub.amount || 0,
         currency: sub.currency || 'CNY',
         customType: sub.customType,
         renewalDate: sub.expiryDate,
-        daysUntilRenewal
+        daysUntilRenewal,
+        autoRenew: sub.autoRenew !== false,
+        url: sub.url || '',
+        periodValue: sub.periodValue || 1,
+        periodUnit: sub.periodUnit || 'month'
       };
     })
     .sort((a, b) => a.daysUntilRenewal - b.daysUntilRenewal);
 }
 
-function getExpenseByType(subscriptions, timezone, rates) {
+function getExpenseByType(subscriptions, timezone, rates, displayCurrency = 'CNY') {
   const now = getCurrentTimeInTimezone(timezone);
   const parts = getTimezoneDateParts(now, timezone);
   const currentYear = parts.year;
@@ -219,9 +320,9 @@ function getExpenseByType(subscriptions, timezone, rates) {
       const paymentParts = getTimezoneDateParts(paymentDate, timezone);
       if (paymentParts.year === currentYear) {
         const type = sub.customType || '未分类';
-        const amountCNY = convertToCNY(payment.amount, payment.currency || sub.currency, rates);
-        typeMap[type] = (typeMap[type] || 0) + amountCNY;
-        total += amountCNY;
+        const amountConverted = convertCurrency(payment.amount, payment.currency || sub.currency, displayCurrency, rates);
+        typeMap[type] = (typeMap[type] || 0) + amountConverted;
+        total += amountConverted;
       }
     });
   });
@@ -235,7 +336,7 @@ function getExpenseByType(subscriptions, timezone, rates) {
     .sort((a, b) => b.amount - a.amount);
 }
 
-function getExpenseByCategory(subscriptions, timezone, rates) {
+function getExpenseByCategory(subscriptions, timezone, rates, displayCurrency = 'CNY') {
   const now = getCurrentTimeInTimezone(timezone);
   const parts = getTimezoneDateParts(now, timezone);
   const currentYear = parts.year;
@@ -254,12 +355,12 @@ function getExpenseByCategory(subscriptions, timezone, rates) {
           ? String(sub.category).split(CATEGORY_SEPARATOR_REGEX).map(c => c.trim()).filter(Boolean)
           : [];
         const categories = split.length > 0 ? split : ['未分类'];
-        const amountCNY = convertToCNY(payment.amount, payment.currency || sub.currency, rates);
+        const amountConverted = convertCurrency(payment.amount, payment.currency || sub.currency, displayCurrency, rates);
 
         categories.forEach(category => {
-          categoryMap[category] = (categoryMap[category] || 0) + amountCNY / categories.length;
+          categoryMap[category] = (categoryMap[category] || 0) + amountConverted / categories.length;
         });
-        total += amountCNY;
+        total += amountConverted;
       }
     });
   });
@@ -277,6 +378,11 @@ export {
   FALLBACK_RATES,
   getDynamicRates,
   convertToCNY,
+  convertCurrency,
+  normalizeSubscriptionMonthlyCost,
+  calculateRecurringExpense,
+  getRecurringExpenseByType,
+  getRecurringExpenseByCategory,
   calculateMonthlyExpense,
   calculateYearlyExpense,
   getRecentPayments,

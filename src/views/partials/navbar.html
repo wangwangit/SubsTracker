@@ -1,0 +1,57 @@
+  <nav class="app-nav z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-14">
+        <div class="flex items-center flex-shrink-0">
+          <a href="/admin/dashboard" class="flex items-center">
+            <span class="app-logo-mark mr-2.5">
+              <i class="fas fa-calendar-check text-xs"></i>
+            </span>
+            <span class="font-semibold text-base text-gray-900" style="letter-spacing: -0.015em;">SubsTracker</span>
+          </a>
+          <span id="systemTimeDisplay" class="ml-4 pl-4 border-l border-gray-200 text-xs text-gray-500 font-normal tabular-nums hidden lg:inline-block"></span>
+        </div>
+
+        <div class="hidden md:flex items-center space-x-1 ml-auto">
+          <a href="/admin/dashboard" class="nav-link ${navDashboardClass}">仪表盘</a>
+          <a href="/admin" class="nav-link ${navAdminClass}">订阅列表</a>
+          <a href="/admin/notify-logs" class="nav-link ${navLogsClass}">日志与状态</a>
+          <a href="/admin/config" class="nav-link ${navConfigClass}">系统配置</a>
+          <div class="nav-divider mx-2"></div>
+          <button id="quickThemeToggle" type="button" title="切换浅色/暗黑模式" aria-label="切换浅色/暗黑模式" class="nav-icon-btn">
+            <i class="fas fa-moon text-sm"></i>
+          </button>
+          <a href="/api/logout" title="退出登录" class="nav-link nav-link-logout">退出</a>
+        </div>
+
+        <div class="flex items-center space-x-1.5 md:hidden ml-auto">
+          <button id="mobileThemeToggle" type="button" title="切换浅色/暗黑模式" aria-label="切换浅色/暗黑模式" class="nav-icon-btn">
+            <i class="fas fa-moon text-sm"></i>
+          </button>
+          <button id="mobile-menu-btn" type="button" aria-expanded="false" aria-label="切换导航菜单" class="nav-icon-btn">
+            <i class="fas fa-bars"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-b border-gray-200 w-full">
+      <div class="px-4 pt-2 pb-4 space-y-1">
+        <div id="mobileTimeDisplay" class="px-3 py-2 text-xs text-gray-500 tabular-nums text-right border-b border-gray-100 mb-2"></div>
+        <a href="/admin/dashboard" class="mobile-nav-link ${mobileDashboardClass}">
+          <i class="fas fa-chart-pie w-6 text-center mr-2 opacity-75"></i>仪表盘
+        </a>
+        <a href="/admin" class="mobile-nav-link ${mobileAdminClass}">
+          <i class="fas fa-layer-group w-6 text-center mr-2 opacity-75"></i>订阅列表
+        </a>
+        <a href="/admin/notify-logs" class="mobile-nav-link ${mobileLogsClass}">
+          <i class="fas fa-clipboard-list w-6 text-center mr-2 opacity-75"></i>日志与状态
+        </a>
+        <a href="/admin/config" class="mobile-nav-link ${mobileConfigClass}">
+          <i class="fas fa-sliders-h w-6 text-center mr-2 opacity-75"></i>系统配置
+        </a>
+        <a href="/api/logout" class="mobile-nav-link mobile-nav-logout">
+          <i class="fas fa-sign-out-alt w-6 text-center mr-2 opacity-75"></i>退出登录
+        </a>
+      </div>
+    </div>
+  </nav>

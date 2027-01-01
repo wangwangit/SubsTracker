@@ -2,6 +2,7 @@ import { handleLogin, handleLogout, getUserFromRequest } from './handlers/auth.j
 import { handleGetConfig, handleUpdateConfig } from './handlers/config.js';
 import { handleDashboardStats } from './handlers/dashboard.js';
 import { handleThirdPartyNotify } from './handlers/notify.js';
+import { handleCalendarFeed } from './handlers/calendar.js';
 import { handleSubscriptions } from './handlers/subscriptions.js';
 import { getConfig } from '../data/config.js';
 import { handleTestNotification } from './handlers/test-notification.js';
@@ -26,6 +27,12 @@ async function handleApiRequest(request, env) {
   if (path === '/notify' || path.startsWith('/notify/')) {
     const thirdPartyResponse = await handleThirdPartyNotify(request, env, config, url);
     if (thirdPartyResponse) return thirdPartyResponse;
+  }
+
+  // 只读 iCal 日历订阅使用独立 CALENDAR_TOKEN 鉴权，必须在 JWT 门禁之前放行
+  if (path.startsWith('/calendar/')) {
+    const calendarResponse = await handleCalendarFeed(request, env, config, url);
+    if (calendarResponse) return calendarResponse;
   }
 
   const { user } = await getUserFromRequest(request, env, config);
