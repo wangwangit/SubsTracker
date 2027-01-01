@@ -2703,9 +2703,12 @@ const lunarBiz = {
       }
     }
 
+    let startDatePickerInstance = null;
+    let expiryDatePickerInstance = null;
+
     function closeSubscriptionModal() {
-      if (window.startDatePicker && typeof window.startDatePicker.hide === 'function') window.startDatePicker.hide();
-      if (window.expiryDatePicker && typeof window.expiryDatePicker.hide === 'function') window.expiryDatePicker.hide();
+      if (startDatePickerInstance && typeof startDatePickerInstance.hide === 'function') startDatePickerInstance.hide();
+      if (expiryDatePickerInstance && typeof expiryDatePickerInstance.hide === 'function') expiryDatePickerInstance.hide();
       document.getElementById('subscriptionModal').classList.add('hidden');
       syncBodyScrollLock();
     }
@@ -2737,8 +2740,8 @@ const lunarBiz = {
       }
 
       loadLunarPreference();
-      calculateExpiryDate();
       setupModalEventListeners();
+      calculateExpiryDate();
     });
 
     /**
@@ -3453,23 +3456,23 @@ const lunarBiz = {
       });
       // 初始化或同步日期选择器（同步复用，避免 setTimeout 竞态泄漏）
       try {
-        if (!window.startDatePicker) {
-          window.startDatePicker = new CustomDatePicker(
+        if (!startDatePickerInstance) {
+          startDatePickerInstance = new CustomDatePicker(
             'startDate', 'startDatePicker', 'startDateCalendar', 
             'startDateMonth', 'startDateYear', 'startDatePrevMonth', 'startDateNextMonth'
           );
         } else {
-          window.startDatePicker.hide();
-          window.startDatePicker.syncFromInputValue({ silent: true });
+          startDatePickerInstance.hide();
+          startDatePickerInstance.syncFromInputValue({ silent: true });
         }
-        if (!window.expiryDatePicker) {
-          window.expiryDatePicker = new CustomDatePicker(
+        if (!expiryDatePickerInstance) {
+          expiryDatePickerInstance = new CustomDatePicker(
             'expiryDate', 'expiryDatePicker', 'expiryDateCalendar', 
             'expiryDateMonth', 'expiryDateYear', 'expiryDatePrevMonth', 'expiryDateNextMonth'
           );
         } else {
-          window.expiryDatePicker.hide();
-          window.expiryDatePicker.syncFromInputValue({ silent: true });
+          expiryDatePickerInstance.hide();
+          expiryDatePickerInstance.syncFromInputValue({ silent: true });
         }
       } catch (error) {
         console.error('初始化日期选择器失败:', error);
@@ -3522,8 +3525,8 @@ const lunarBiz = {
         debugLog('solar expiry calculated:', { startDateStr, nextStr, endOfMonth });
       }
 
-      if (window.expiryDatePicker) {
-        window.expiryDatePicker.syncFromInputValue({ silent: true });
+      if (expiryDatePickerInstance && typeof expiryDatePickerInstance.syncFromInputValue === 'function') {
+        expiryDatePickerInstance.syncFromInputValue({ silent: true });
       }
 
       updateLunarDisplay('startDate', 'startDateLunar');

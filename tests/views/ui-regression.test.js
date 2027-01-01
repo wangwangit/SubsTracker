@@ -59,6 +59,13 @@ describe('全部视图内联脚本语法校验', () => {
       expect(html).not.toContain('${themeResources}');
       expect(html).toContain('html.dark body.bg-gray-100');
     });
+
+    it(`${name} 不存在 window.<domId> 与页面元素 id 的同名全局冲突`, () => {
+      const ids = new Set([...html.matchAll(/\bid=['"]([^'"]+)['"]/g)].map((m) => m[1]));
+      const winProps = [...html.matchAll(/\bwindow\.([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
+      const collisions = [...new Set(winProps.filter((prop) => ids.has(prop)))];
+      expect(collisions).toEqual([]);
+    });
   });
 });
 
@@ -170,6 +177,8 @@ describe('adminPage 回归检查', () => {
     expect(adminPage).toContain('dataset.calcBound');
     expect(adminPage).toContain('syncEndOfMonthState');
     expect(adminPage).toContain('window.__tooltipScrollBound');
+    expect(adminPage).not.toContain('window.startDatePicker');
+    expect(adminPage).not.toContain('window.expiryDatePicker');
     expect(adminPage).not.toContain('colspan="6"');
     expect(adminPage).not.toMatch(/(?<![-\w])(?:min-w-\[|h-\[|text-orange-|shrink-0)\b/);
     expect(adminPage).not.toContain('// 美元');
