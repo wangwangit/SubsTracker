@@ -293,7 +293,7 @@ describe('GET /api/subscriptions/:id/next-reminder', () => {
     const createRes = await app.request('/api/subscriptions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ name: 'Test', expiryDate: '2027-01-01T00:00:00Z', periodValue: 1, periodUnit: 'month' })
+      body: JSON.stringify({ name: 'Test', expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), periodValue: 1, periodUnit: 'month' })
     }, env);
     const subId = (await createRes.json()).subscription.id;
 
